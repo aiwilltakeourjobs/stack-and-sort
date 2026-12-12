@@ -1,6 +1,17 @@
-# Stack & Sort
+# Stack & Sort (working title)
 
-A CrazyGames HTML5 game (phaser), started from crazygames-template. The template notes below still apply; the parts about starters/ and `new-game` were for setup only.
+A calm shelf-sorting puzzle for CrazyGames: stack matching items, finish stacks of one kind, use as few moves as you can. 60 levels in 6 chapters (labels, mystery wraps, padlocks, conveyor, cubbies), endless bonus levels, a daily puzzle, star ratings and six unlockable shelf themes. Phaser 4 + `src/cg.js` (CrazyGames SDK v3). Design: [docs/DESIGN.md](docs/DESIGN.md). Levels: [docs/LEVELS.md](docs/LEVELS.md).
+
+```bash
+npm install
+npm test             # rules, solver, every level, daily/bonus generator, save schema
+npm run dev          # http://127.0.0.1:8080 (SDK local mode, demo ads); add ?muteAudio=true for silence
+npm run levels       # regenerate src/logic/levels-data.js + docs/LEVELS.md (changes the levels!)
+npm run build        # dist/ + release/stack-and-sort-<version>.zip, with the upload checks
+python3 -m http.server 8103 --bind 127.0.0.1 --directory dist   # play the production build
+```
+
+Dev only (`npm run dev`, never in the build): `?level=N` or `?daily=YYYY-MM-DD` jumps straight to a puzzle; `window.cgDebug.win()` finishes the current level with the solver's moves.
 
 ---
 
