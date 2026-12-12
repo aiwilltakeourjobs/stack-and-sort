@@ -9,6 +9,72 @@
     <script type="module" src="./src/main.js"></script>
   </head>
   <body>
-    <div id="game"><p id="boot-msg">Loading&hellip;</p></div>
+    <div id="stage">
+      <!-- the WebGL canvas is put first in here by world.js -->
+      <div id="hand" class="hidden"></div>
+
+      <header id="topbar" class="hidden">
+        <button id="b-menu" class="tag sq" aria-label="Menu"><span class="i" data-icon="menu"></span><span class="lab">Menu</span></button>
+        <div class="titles">
+          <div id="t-title">Level 1</div>
+          <div id="t-sub"></div>
+        </div>
+        <div id="moves" class="paper">
+          <div class="left"><b id="m-left">0</b><span>moves left</span></div>
+          <div class="goal"><span id="m-stars"></span><span id="m-goal"></span></div>
+        </div>
+        <button id="b-sound" class="tag sq snd" aria-label="Sound"><span class="i"></span><span class="lab">Sound</span></button>
+      </header>
+
+      <div id="tip" class="hidden" role="status"></div>
+      <div id="toast" class="hidden" role="status"></div>
+
+      <footer id="dock" class="hidden">
+        <div id="helpers">
+          <button id="b-undo" class="tag blue"><span class="i" data-icon="undo"></span><span class="lab">Undo</span><span class="pill" id="p-undo"></span></button>
+          <button id="b-restart" class="tag"><span class="i" data-icon="restart"></span><span class="lab">Restart</span></button>
+          <button id="b-hint" class="tag green"><span class="i" data-icon="hint"></span><span class="lab">Hint</span><span class="pill" id="p-hint"></span></button>
+        </div>
+        <div id="banner" class="paper hidden">
+          <div class="bn-text">
+            <div class="bn-head"><h2 id="bn-title"></h2><span id="bn-stars"></span></div>
+            <p id="bn-sub"></p>
+          </div>
+          <div id="bn-btns"></div>
+        </div>
+      </footer>
+
+      <section id="menu" class="screen hidden">
+        <div class="corner left"><button id="b-settings" class="tag sq" aria-label="Settings"><span class="i" data-icon="gear"></span><span class="lab">Settings</span></button></div>
+        <div class="corner right"><button id="b-sound2" class="tag sq snd" aria-label="Sound"><span class="i"></span><span class="lab">Sound</span></button></div>
+        <div id="menu-card" class="paper">
+          <h1 class="logo"><span>Stack</span><em>&amp;</em><span>Sort</span></h1>
+          <p id="menu-stars" class="sub"></p>
+          <button id="b-play" class="tag big gold"><span class="i" data-icon="play"></span><span class="lab" id="play-lab">Play</span></button>
+          <button id="b-daily" class="tag"><span class="i" data-icon="calendar"></span><span class="lab" id="daily-lab">Daily puzzle</span></button>
+          <div class="row">
+            <button id="b-levels" class="tag"><span class="i" data-icon="grid"></span><span class="lab">Levels</span></button>
+            <button id="b-themes" class="tag"><span class="i" data-icon="palette"></span><span class="lab">Themes</span></button>
+          </div>
+        </div>
+      </section>
+
+      <section id="levels" class="screen panel hidden">
+        <div class="panel-head"><button class="tag sq back" data-back aria-label="Back"><span class="i" data-icon="back"></span><span class="lab">Back</span></button><h2>Levels</h2><span id="levels-stars" class="count"></span></div>
+        <div class="panel-body" id="levels-body"></div>
+      </section>
+
+      <section id="themes" class="screen panel hidden">
+        <div class="panel-head"><button class="tag sq back" data-back aria-label="Back"><span class="i" data-icon="back"></span><span class="lab">Back</span></button><h2>Shelf themes</h2><span id="themes-stars" class="count"></span></div>
+        <div class="panel-body" id="themes-body"></div>
+      </section>
+
+      <div id="modal" class="hidden"><div id="sheet" class="paper" role="dialog" aria-modal="true"></div></div>
+
+      <section id="loading" class="screen">
+        <h1 class="logo"><span>Stack</span><em>&amp;</em><span>Sort</span></h1>
+        <div class="bar"><div id="load-bar"></div></div>
+      </section>
+    </div>
   </body>
 </html>

@@ -10,7 +10,7 @@ export function fresh() {
     stars: '', // main levels 1-60
     bonus: 0, // highest bonus level finished (61+)
     daily: { last: '', streak: 0, best: 0, stars: {} }, // stars: { 'YYYY-MM-DD': n }, last 30 days kept
-    theme: 'bookshop',
+    theme: 'clay',
     settings: { sfx: true, music: true },
     seenIntro: 0, // highest chapter whose intro card was shown
     run: null, // the level in progress: { id, moves: [[i, j], ...], undos, extra, hints }
@@ -49,6 +49,9 @@ export function sanitize(raw) {
       undos: Number.isInteger(raw.run.undos) ? raw.run.undos : 3,
       extra: Number.isInteger(raw.run.extra) ? raw.run.extra : 0,
       hints: Number.isInteger(raw.run.hints) ? raw.run.hints : 0,
+      ad: raw.run.ad === true, // "+5 moves" already bought this attempt
+      // wraps opened so far (an undo never closes them again): 0/1 per item, per spot
+      hid: Array.isArray(raw.run.hid) && raw.run.hid.every((h) => Array.isArray(h) && h.every((x) => x === 0 || x === 1)) ? raw.run.hid : null,
     };
   }
   return s;

@@ -1,18 +1,34 @@
+/* Clay Atelier UI: flat "paper tag" panels, 2 px ink outlines, hard offset shadows, Space Grotesk.
+   No rounded bubbles, no cream cards, no sprite panels. */
 @font-face {
-  font-family: 'Fredoka';
-  src: url('./fonts/Fredoka.ttf') format('truetype');
+  font-family: 'Space Grotesk';
+  src: url('./fonts/space-grotesk/SpaceGrotesk-wght.ttf') format('truetype');
   font-weight: 300 700;
   font-display: block;
+}
+
+:root {
+  --ink: #2b2a33;
+  --paper: #fffbf3;
+  --bg: #efe6d8;
+  --gold: #e3b23c;
+  --sage: #6fa36b;
+  --blue: #5679b8;
+  --terra: #d2553f;
+  --plum: #8b5ba6;
+  --font: 'Space Grotesk', 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
+  --u: 1; /* UI scale, set from JS on resize (main.js) */
+  --gap: calc(10px * var(--u));
+  --tap: max(44px, calc(56px * var(--u)));
+  --shadow: 3px 3px 0 var(--ink);
 }
 
 /* No text selection / callouts on long-press (CrazyGames requirement). */
 html,
 body,
-#game,
-#game * {
+#stage,
+#stage * {
   -webkit-user-select: none;
-  -moz-user-select: none;
-  -ms-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
@@ -22,22 +38,745 @@ body {
   margin: 0;
   height: 100%;
   overflow: hidden;
-  background: #f3e6cf;
+  background: var(--bg);
   overscroll-behavior: none;
+  font-family: var(--font);
+  color: var(--ink);
 }
-/* The game area stays clear of notches and the home bar (viewport-fit=cover in index.html). */
-#game {
+#stage {
   position: fixed;
-  top: env(safe-area-inset-top, 0px);
-  right: env(safe-area-inset-right, 0px);
-  bottom: env(safe-area-inset-bottom, 0px);
-  left: env(safe-area-inset-left, 0px);
-  touch-action: none;
+  inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  overflow: hidden;
 }
-#boot-msg {
-  color: #4a3322;
-  font: 600 22px Fredoka, system-ui, sans-serif;
-  text-align: center;
-  padding-top: 40vh;
+#stage > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+  display: block;
+  touch-action: none;
+  outline: none;
+}
+.hidden {
+  display: none !important;
+}
+button {
+  font: inherit;
+  color: inherit;
+}
+
+/* ------------------------------------------------------------------ building blocks */
+.paper {
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  box-shadow: 4px 4px 0 var(--ink);
+}
+.tag {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(8px * var(--u));
+  min-height: var(--tap);
+  padding: 0 calc(16px * var(--u));
+  background: var(--paper);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  box-shadow: var(--shadow);
+  font-weight: 700;
+  font-size: calc(17px * var(--u));
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  transition: transform 0.08s, box-shadow 0.08s;
+}
+.tag:hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 var(--ink);
+}
+.tag:active:not(:disabled) {
+  transform: translate(3px, 3px);
+  box-shadow: 0 0 0 var(--ink);
+}
+.tag:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.tag:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 3px;
+}
+.tag.gold {
+  background: var(--gold);
+}
+.tag.green {
+  background: #a9cf9f;
+}
+.tag.blue {
+  background: #b9cbec;
+}
+.tag.red {
+  background: #f0b3a5;
+}
+.tag.big {
+  min-height: calc(var(--tap) * 1.2);
+  font-size: calc(22px * var(--u));
+}
+.tag .i {
+  display: inline-flex;
+}
+.ico {
+  width: calc(24px * var(--u));
+  height: calc(24px * var(--u));
+  flex: none;
+}
+/* square buttons with the label under the icon */
+.tag.sq {
+  flex-direction: column;
+  gap: 1px;
+  min-width: var(--tap);
+  padding: calc(4px * var(--u)) calc(6px * var(--u));
+}
+.tag.sq .lab {
+  font-size: calc(11px * var(--u));
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.tag.snd.off .ico {
+  color: var(--terra);
+}
+.pill {
+  position: absolute;
+  top: -10px;
+  right: -8px;
+  min-width: 1.6em;
+  padding: 1px 6px;
+  border: 2px solid var(--ink);
+  border-radius: 3px;
+  background: var(--paper);
+  font-size: calc(12px * var(--u));
+  font-weight: 700;
+  line-height: 1.3;
+}
+.pill.ad {
+  background: var(--plum);
+  color: #fff;
+}
+.pill.free {
+  background: var(--sage);
+  color: #fff;
+}
+.star {
+  width: 1em;
+  height: 1em;
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+.star.on {
+  fill: var(--gold);
+}
+
+/* ------------------------------------------------------------------ game HUD */
+#topbar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  grid-template-areas: 'menu titles moves sound';
+  align-items: center;
+  gap: calc(14px * var(--u));
+  padding: calc(10px * var(--u)) calc(14px * var(--u));
+  pointer-events: none;
+}
+#topbar > * {
+  pointer-events: auto;
+}
+#b-menu {
+  grid-area: menu;
+}
+#b-sound {
+  grid-area: sound;
+}
+.titles {
+  grid-area: titles;
+  min-width: 0;
+}
+#t-title {
+  font-size: calc(26px * var(--u));
+  font-weight: 700;
+  line-height: 1.1;
+}
+#t-sub {
+  font-size: calc(15px * var(--u));
+  opacity: 0.75;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#moves {
+  grid-area: moves;
+  display: flex;
+  align-items: center;
+  gap: calc(16px * var(--u));
+  padding: calc(6px * var(--u)) calc(14px * var(--u));
+}
+#moves .left {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+#moves .left b {
+  font-size: calc(32px * var(--u));
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+#moves .left span,
+#moves .goal span:last-child {
+  font-size: calc(13px * var(--u));
+  opacity: 0.75;
+}
+#moves.low .left b {
+  color: var(--terra);
+}
+#moves .goal {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border-left: 2px solid var(--ink);
+  padding-left: calc(14px * var(--u));
+}
+#m-stars {
+  font-size: calc(20px * var(--u));
+  display: flex;
+  gap: 2px;
+}
+body.portrait #topbar {
+  grid-template-columns: auto 1fr auto;
+  grid-template-areas: 'menu titles sound' 'moves moves moves';
+  row-gap: calc(8px * var(--u));
+}
+body.portrait #moves {
+  justify-self: center;
+}
+
+#dock {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: calc(10px * var(--u)) calc(14px * var(--u)) calc(14px * var(--u));
+  display: flex;
+  justify-content: center;
+}
+#helpers {
+  display: flex;
+  gap: calc(16px * var(--u));
+  justify-content: center;
+  width: 100%;
+  max-width: calc(760px * var(--u));
+}
+#helpers .tag {
+  flex: 1;
+  min-height: calc(var(--tap) * 1.1);
+}
+body.portrait #helpers .tag {
+  flex-direction: column;
+  gap: 2px;
+  min-height: calc(var(--tap) * 1.3);
+}
+/* short landscape (phones on their side): helpers go into a column on the right */
+body.side #dock {
+  top: 0;
+  left: auto;
+  width: calc(176px * var(--u));
+  padding: calc(12px * var(--u)) calc(14px * var(--u)) calc(12px * var(--u)) 0;
+  align-items: center;
+}
+body.side #topbar {
+  right: calc(176px * var(--u));
+}
+body.side #helpers {
+  flex-direction: column;
+}
+body.side #helpers .tag {
+  flex: none;
+}
+
+/* the result banner sits in the dock, never over the shelves */
+#banner {
+  display: flex;
+  align-items: center;
+  gap: calc(18px * var(--u));
+  width: 100%;
+  max-width: calc(900px * var(--u));
+  padding: calc(12px * var(--u)) calc(18px * var(--u));
+  box-sizing: border-box;
+  animation: rise 0.28s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+#banner.lose {
+  background: #f3dcd3;
+}
+.bn-text {
+  flex: 1;
+  min-width: 0;
+}
+.bn-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+#bn-title {
   margin: 0;
+  font-size: calc(28px * var(--u));
+  line-height: 1.1;
+}
+#bn-stars {
+  font-size: calc(28px * var(--u));
+  display: flex;
+  gap: 3px;
+}
+#bn-sub {
+  margin: 4px 0 0;
+  font-size: calc(15px * var(--u));
+}
+#bn-btns {
+  display: flex;
+  gap: calc(12px * var(--u));
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+body.portrait #banner {
+  flex-direction: column;
+  align-items: stretch;
+  text-align: center;
+}
+body.portrait .bn-head {
+  justify-content: center;
+}
+body.portrait #bn-btns {
+  justify-content: center;
+}
+body.portrait #bn-btns .tag {
+  flex: 1;
+}
+body.side #banner {
+  flex-direction: column;
+  align-items: stretch;
+  height: 100%;
+  text-align: center;
+  padding: calc(10px * var(--u));
+}
+body.side .bn-head {
+  flex-direction: column;
+  gap: 4px;
+}
+body.side #bn-btns {
+  flex-direction: column;
+  margin-top: auto;
+}
+@keyframes rise {
+  from {
+    transform: translateY(16px);
+    opacity: 0;
+  }
+}
+
+#tip,
+#toast {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(92%, 640px);
+  padding: calc(8px * var(--u)) calc(14px * var(--u));
+  background: var(--ink);
+  color: var(--paper);
+  border-radius: 3px;
+  font-weight: 600;
+  font-size: calc(16px * var(--u));
+  text-align: center;
+  pointer-events: none;
+  box-shadow: 3px 3px 0 rgba(43, 42, 51, 0.25);
+  z-index: 5;
+}
+#toast {
+  background: var(--gold);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  animation: rise 0.2s ease-out;
+}
+#hand {
+  position: absolute;
+  width: calc(54px * var(--u));
+  height: calc(66px * var(--u));
+  pointer-events: none;
+  z-index: 4;
+  transform-origin: 30% 5%;
+  transition: left 0.6s cubic-bezier(0.45, 0, 0.3, 1), top 0.6s cubic-bezier(0.45, 0, 0.3, 1);
+  animation: poke 0.9s ease-in-out infinite;
+}
+#hand svg {
+  width: 100%;
+  height: 100%;
+}
+@keyframes poke {
+  50% {
+    transform: translateY(8px) scale(0.92);
+  }
+}
+
+/* ------------------------------------------------------------------ screens */
+.screen {
+  position: absolute;
+  inset: 0;
+}
+.logo {
+  margin: 0;
+  font-weight: 700;
+  font-size: calc(54px * var(--u));
+  line-height: 0.95;
+  letter-spacing: -0.02em;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.18em;
+}
+.logo em {
+  font-style: normal;
+  font-weight: 400;
+  color: var(--terra);
+}
+.sub {
+  margin: 0;
+  text-align: center;
+  font-size: calc(17px * var(--u));
+  font-weight: 600;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+}
+#loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  background: var(--bg);
+  z-index: 20;
+}
+#loading .bar {
+  width: min(320px, 70vw);
+  height: 14px;
+  border: 2px solid var(--ink);
+  border-radius: 3px;
+  background: var(--paper);
+}
+#load-bar {
+  height: 100%;
+  width: 0;
+  background: var(--terra);
+  transition: width 0.15s;
+}
+
+#menu {
+  pointer-events: none;
+}
+#menu > * {
+  pointer-events: auto;
+}
+.corner {
+  position: absolute;
+  top: calc(12px * var(--u));
+}
+.corner.left {
+  left: calc(14px * var(--u));
+}
+.corner.right {
+  right: calc(14px * var(--u));
+}
+#menu-card {
+  position: absolute;
+  right: calc(5vw);
+  top: 50%;
+  transform: translateY(-50%);
+  width: min(400px, 40vw);
+  box-sizing: border-box;
+  padding: calc(26px * var(--u)) calc(24px * var(--u));
+  display: flex;
+  flex-direction: column;
+  gap: calc(14px * var(--u));
+}
+#menu-card .row {
+  display: flex;
+  gap: calc(12px * var(--u));
+}
+#menu-card .row .tag {
+  flex: 1;
+}
+body.portrait #menu-card,
+body.side #menu-card {
+  left: 50%;
+  right: auto;
+  top: auto;
+  bottom: calc(16px * var(--u));
+  transform: translateX(-50%);
+  width: min(440px, calc(100% - 28px));
+}
+body.side #menu-card {
+  left: auto;
+  right: calc(14px * var(--u));
+  top: 50%;
+  bottom: auto;
+  transform: translateY(-50%);
+  width: min(380px, 48vw);
+  padding: calc(14px * var(--u)) calc(18px * var(--u));
+  gap: calc(10px * var(--u));
+}
+body.side .logo {
+  font-size: calc(40px * var(--u));
+}
+
+.panel {
+  background: rgba(239, 230, 216, 0.94);
+  display: flex;
+  flex-direction: column;
+  z-index: 8;
+}
+.panel-head {
+  display: flex;
+  align-items: center;
+  gap: calc(14px * var(--u));
+  padding: calc(12px * var(--u)) calc(16px * var(--u));
+  border-bottom: 2px solid var(--ink);
+}
+.panel-head h2 {
+  margin: 0;
+  flex: 1;
+  font-size: calc(28px * var(--u));
+}
+.panel-head .count {
+  font-weight: 700;
+  font-size: calc(18px * var(--u));
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.panel-body {
+  flex: 1;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  padding: calc(16px * var(--u)) calc(16px * var(--u)) 40px;
+}
+.chapter {
+  max-width: 880px;
+  margin: 0 auto calc(22px * var(--u));
+}
+.chapter h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0 0 4px;
+  font-size: calc(20px * var(--u));
+}
+.chapter h3 small {
+  font-weight: 500;
+  opacity: 0.7;
+  font-size: calc(14px * var(--u));
+}
+.chapter p {
+  margin: 0 0 10px;
+  font-size: calc(14px * var(--u));
+  opacity: 0.8;
+}
+.lv-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: calc(10px * var(--u));
+}
+@media (min-width: 900px) {
+  .lv-grid {
+    grid-template-columns: repeat(10, 1fr);
+  }
+}
+.lv {
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 2px;
+  min-height: calc(66px * var(--u));
+  font-size: calc(20px * var(--u));
+}
+.lv .st {
+  display: flex;
+  font-size: calc(12px * var(--u));
+}
+.lv.cur {
+  background: var(--gold);
+}
+.lv.done {
+  background: #e6efdf;
+}
+.lv.locked {
+  background: transparent;
+  box-shadow: none;
+  border-style: dashed;
+}
+.bonus {
+  display: flex;
+  justify-content: center;
+  max-width: 880px;
+  margin: 0 auto;
+}
+#themes {
+  background: rgba(239, 230, 216, 0.8);
+}
+.th-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(calc(200px * var(--u)), 1fr));
+  gap: calc(16px * var(--u));
+  max-width: 980px;
+  margin: 0 auto;
+}
+.th {
+  flex-direction: column;
+  align-items: stretch;
+  padding: 10px;
+  gap: 8px;
+  text-align: left;
+}
+.th .sw {
+  height: calc(70px * var(--u));
+  border: 2px solid var(--ink);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 4px;
+  padding-bottom: 8px;
+  box-sizing: border-box;
+}
+.th .sw i {
+  width: 22%;
+  height: 14px;
+  border: 1.5px solid rgba(43, 42, 51, 0.5);
+  border-radius: 3px;
+}
+.th .nm {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.th.sel {
+  background: var(--gold);
+}
+.th.locked .sw {
+  filter: grayscale(0.8);
+  opacity: 0.55;
+}
+
+/* ------------------------------------------------------------------ modal */
+#modal {
+  position: absolute;
+  inset: 0;
+  background: rgba(43, 42, 51, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 12;
+}
+#sheet {
+  width: min(440px, calc(100% - 32px));
+  max-height: calc(100% - 24px);
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: calc(22px * var(--u));
+  display: flex;
+  flex-direction: column;
+  gap: calc(12px * var(--u));
+  animation: rise 0.22s ease-out;
+}
+#sheet h2 {
+  margin: 0;
+  font-size: calc(30px * var(--u));
+}
+#sheet .kicker {
+  margin: 0;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font-size: calc(13px * var(--u));
+  font-weight: 700;
+  color: var(--terra);
+}
+#sheet p {
+  margin: 0;
+  font-size: calc(17px * var(--u));
+  line-height: 1.4;
+}
+#sheet .row {
+  display: flex;
+  gap: calc(12px * var(--u));
+}
+#sheet .row .tag {
+  flex: 1;
+}
+#sheet .toggle {
+  justify-content: space-between;
+}
+#sheet .toggle b {
+  font-size: calc(14px * var(--u));
+  padding: 2px 8px;
+  border: 2px solid var(--ink);
+  border-radius: 3px;
+  background: var(--sage);
+  color: #fff;
+}
+#sheet .toggle.off b {
+  background: var(--terra);
+}
+#sheet .demo {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  padding: 6px 0;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(46px * var(--u));
+  height: calc(20px * var(--u));
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  color: #fff;
+  font-weight: 700;
+  font-size: calc(13px * var(--u));
+}
+#stage.ad-hidden > *:not(canvas) {
+  visibility: hidden;
+}
+/* Night Kiln: light text straight on the dark wall */
+body.night .titles,
+body.night .panel-head,
+body.night .chapter,
+body.night .sub.light {
+  color: var(--paper);
+}
+body.night .panel-head {
+  border-color: var(--paper);
+}
+body.night .panel {
+  background: rgba(35, 39, 65, 0.9);
+}
+body.night .lv.locked {
+  color: var(--paper);
+  border-color: var(--paper);
+}
+#env-badge {
+  display: none;
 }
