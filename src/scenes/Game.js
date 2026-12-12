@@ -95,6 +95,8 @@ export class GameScene extends Phaser.Scene {
     this.over = null;
     this.busy = false;
     this.hintMove = null;
+    this.chapterDone = false;
+    this.unlockedTheme = null;
     this.doneTypes = completedTypes(this.lv, this.stacks);
   }
 
@@ -893,13 +895,16 @@ export class GameScene extends Phaser.Scene {
     } else {
       const firstClear = this.levelN <= MAIN_LEVELS && starsOf(s, this.levelN) === 0;
       setStars(s, this.levelN, stars);
-      if (firstClear && this.levelN % 10 === 0) cg.happytime();
+      if (firstClear && this.levelN % 10 === 0) {
+        cg.happytime();
+        this.chapterDone = true;
+      }
       cg.reportProgress(Math.round((levelsDone(s) / MAIN_LEVELS) * 100));
     }
     this.unlockedTheme = THEMES.find((t) => before < t.stars && totalStars(s) >= t.stars) || null;
     s.run = null;
     persist();
-    sfx(this, 'win', { volume: 0.7 });
+    sfx(this, this.chapterDone ? 'bosswin' : 'win', { volume: 0.7 });
     // a little celebration: sparkles over every finished stack
     this.geo.spots.forEach((sp) => sp && !sp.belt && this.stacks[sp.i].length && this.burst(sp.cx, sp.baseY - this.geo.ih * 2, 6));
     this.time.delayedCall(350, () => this.showBanner());
@@ -1006,7 +1011,8 @@ export class GameScene extends Phaser.Scene {
       placeButtons(W - 26 * u, y0 + bh / 2);
     }
     }
-    if (won && this.unlockedTheme) this.toast(`New shelf theme unlocked: ${this.unlockedTheme.name}! Try it from the menu.`, 4200);
+    if (won && this.chapterDone && this.levelN < MAIN_LEVELS) this.toast(`Chapter ${chapterOf(this.levelN).id} done! Next: ${chapterOf(this.levelN + 1).name}.`, 3600);
+    else if (won && this.unlockedTheme) this.toast(`New shelf theme unlocked: ${this.unlockedTheme.name}! Try it from the menu.`, 4200);
     else if (won && this.mode === 'level' && this.levelN === 3) this.toast('Earn stars to unlock new shelf themes.', 3600);
     c.setAlpha(0);
     c.y = 20 * u;

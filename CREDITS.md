@@ -7,7 +7,7 @@ Every third-party file that ships in `public/assets/` (and the bundled font). Al
 | `ui/btn_{blue,green,yellow,grey}.png`, `ui/round_{blue,yellow,grey}.png` (button_rectangle_depth_flat / button_round_depth_flat), `ui/star.png`, `ui/star_empty.png` | [UI Pack 2.0](https://kenney.nl/assets/ui-pack) | Kenney (kenney.nl) | CC0 1.0 |
 | `icons/pause, audioOn, audioOff, musicOn, musicOff, return, question, home, menuGrid, locked, unlocked, next, checkmark, gear, trophy, video, rewind .png` (White, 2x) | [Game Icons](https://kenney.nl/assets/game-icons) | Kenney | CC0 1.0 |
 | `fx/sparkle, dot, ring .png` (star_06, circle_05, circle_02, resized to 128 px) | [Particle Pack](https://kenney.nl/assets/particle-pack) | Kenney | CC0 1.0 |
-| `audio/place1-3` (chip-lay-1..3), `audio/slide` (card-slide-1), `audio/tie` (chips-stack-1), `audio/tie2` (chips-stack-3) | [Casino Audio 1.1](https://kenney.nl/assets/casino-audio) | Kenney | CC0 1.0 |
+| `audio/place1-3` (chip-lay-1..3), `audio/slide` (card-slide-1), `audio/tie` (chips-stack-1) | [Casino Audio 1.1](https://kenney.nl/assets/casino-audio) | Kenney | CC0 1.0 |
 | `audio/click` (click_002), `error` (error_004), `star` (confirmation_001), `aim` (select_002) | [Interface Sounds](https://kenney.nl/assets/interface-sounds) | Kenney | CC0 1.0 |
 | `audio/win` (jingles_PIZZI02), `lose` (PIZZI01), `twist` (PIZZI16), `bosswin` (jingles_STEEL02) | [Music Jingles](https://kenney.nl/assets/music-jingles) | Kenney | CC0 1.0 |
 | `music/calm-loop.mp3` (Relaxing_0.mp3) | [Calm Loop](https://opengameart.org/content/calm-loop) on OpenGameArt | wipics | CC0 1.0 |

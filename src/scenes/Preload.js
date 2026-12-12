@@ -7,7 +7,7 @@ import { getSave } from '../save.js';
 import { syncMusic } from '../sound.js';
 import { nextLevel } from '../save-schema.js';
 
-const SOUNDS = ['place1', 'place2', 'place3', 'slide', 'click', 'error', 'star', 'aim', 'win', 'lose', 'twist', 'bosswin', 'tie', 'tie2'];
+const SOUNDS = ['place1', 'place2', 'place3', 'slide', 'click', 'error', 'star', 'aim', 'win', 'lose', 'twist', 'bosswin', 'tie'];
 const ICONS = ['pause', 'audioOn', 'audioOff', 'musicOn', 'musicOff', 'return', 'question', 'home', 'menuGrid', 'locked', 'unlocked', 'next', 'checkmark', 'gear', 'trophy', 'video', 'rewind'];
 
 // Preload: every asset (under 1 MB) with a progress bar, inside cg.loadingStart/Stop.
