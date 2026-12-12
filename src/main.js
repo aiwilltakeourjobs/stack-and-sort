@@ -74,6 +74,8 @@ async function boot() {
       save: getSave,
       scene: () => game.scene.getScenes(true).map((s) => s.scene.key),
       /** Solve the current level by playing the solver's moves (instantly). */
+      /** The solver's best next move [from, to] in the current level. */
+      next: () => game.scene.getScene('Game')?.debugNextMove(),
       win() {
         const g = game.scene.getScene('Game');
         return g?.debugWin();

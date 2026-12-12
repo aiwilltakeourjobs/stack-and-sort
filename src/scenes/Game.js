@@ -401,7 +401,8 @@ export class GameScene extends Phaser.Scene {
     bar.fillStyle(dark ? 0x12152a : 0xffffff, dark ? 0.6 : 0.55);
     bar.fillRect(0, 0, W, layout.top);
     bar.fillStyle(dark ? 0x12152a : 0xffffff, dark ? 0.6 : 0.55);
-    bar.fillRect(0, H - layout.bottom, W, layout.bottom);
+    if (layout.side) bar.fillRect(W - layout.side, layout.top, layout.side, H - layout.top);
+    else bar.fillRect(0, H - layout.bottom, W, layout.bottom);
     const bs = tap(56 * u);
     const lab = font(15 * u, 12);
     const r1 = layout.row1; // first row of the top bar
@@ -412,7 +413,7 @@ export class GameScene extends Phaser.Scene {
     text(this, this.spk.x, by + bs / 2 + lab * 0.7, 'Sound', lab, ink, { fontStyle: '700' });
     // level title
     const title = this.mode === 'daily' ? 'Daily Puzzle' : `Level ${this.levelN}`;
-    const sub = this.mode === 'daily' ? this.dateKey : chapterOf(this.levelN).name;
+    const sub = this.mode === 'daily' ? new Date(`${this.dateKey}T00:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' }) : chapterOf(this.levelN).name;
     const tx = pause.x + bs / 2 + 16 * u;
     const titleSize = font(26 * u, 16), subSize = font(17 * u, 12);
     this.titleT = text(this, tx, r1 / 2 - titleSize * 0.45, title, titleSize, ink, { fontStyle: '700' }).setOrigin(0, 0.5);
@@ -434,15 +435,25 @@ export class GameScene extends Phaser.Scene {
     // bottom: labelled helpers
     this.helpers = this.add.container(0, 0);
     const n = 3, gap = 14 * u;
-    const bw = Math.min(250 * u, (W - 2 * 20 * u - (n - 1) * gap) / n);
-    const bh = tap(portrait ? 84 * u : 64 * u);
-    const yb = H - layout.bottom / 2;
-    const xs = [0, 1, 2].map((k) => W / 2 + (k - 1) * (bw + gap));
-    this.undoB = button(this, xs[0], yb, 'Undo', () => this.undo(), { width: bw, height: bh, color: 'blue', icon: 'i_return', size: 26 * u });
-    this.restartB = button(this, xs[1], yb, 'Restart', () => this.restart(), { width: bw, height: bh, color: 'yellow', icon: 'i_restart', size: 26 * u });
-    this.hintB = button(this, xs[2], yb, 'Hint', () => this.hint(), { width: bw, height: bh, color: 'green', icon: 'i_question', size: 26 * u });
-    this.undoPill = pill(this, xs[0] + bw / 2 - 10 * u, yb - bh / 2 + 4 * u, '', 0x2f80ed, font(15 * u, 11));
-    this.hintPill = pill(this, xs[2] + bw / 2 - 10 * u, yb - bh / 2 + 4 * u, '', 0x23a26d, font(15 * u, 11));
+    let bw, bh, xs, ys;
+    if (layout.side) {
+      // a column on the right (short landscape screens)
+      bw = layout.side - 28 * u;
+      bh = tap(60 * u);
+      const vh = H - layout.top;
+      xs = [0, 1, 2].map(() => W - layout.side / 2);
+      ys = [0, 1, 2].map((k) => layout.top + vh / 2 + (k - 1) * Math.min(vh / 3, bh + 26 * u));
+    } else {
+      bw = Math.min(250 * u, (W - 2 * 20 * u - (n - 1) * gap) / n);
+      bh = tap(portrait ? 84 * u : 64 * u);
+      xs = [0, 1, 2].map((k) => W / 2 + (k - 1) * (bw + gap));
+      ys = [0, 1, 2].map(() => H - layout.bottom / 2);
+    }
+    this.undoB = button(this, xs[0], ys[0], 'Undo', () => this.undo(), { width: bw, height: bh, color: 'blue', icon: 'i_return', size: 26 * u });
+    this.restartB = button(this, xs[1], ys[1], 'Restart', () => this.restart(), { width: bw, height: bh, color: 'yellow', icon: 'i_restart', size: 26 * u });
+    this.hintB = button(this, xs[2], ys[2], 'Hint', () => this.hint(), { width: bw, height: bh, color: 'green', icon: 'i_question', size: 26 * u });
+    this.undoPill = pill(this, xs[0] + bw / 2 - 10 * u, ys[0] - bh / 2 + 4 * u, '', 0x2f80ed, font(15 * u, 11));
+    this.hintPill = pill(this, xs[2] + bw / 2 - 10 * u, ys[2] - bh / 2 + 4 * u, '', 0x23a26d, font(15 * u, 11));
     this.helpers.add([this.undoB, this.restartB, this.hintB, this.undoPill, this.hintPill]);
     this.refreshHud();
   }
@@ -453,7 +464,7 @@ export class GameScene extends Phaser.Scene {
     this.movesT.setText(String(Math.max(0, left)));
     this.movesT.setColor(left <= 3 && !this.over ? '#d64545' : this.theme.id === 'gems' ? '#ffffff' : this.theme.ink);
     const lv = this.lv;
-    const now = this.over === 'won' ? starsFor(lv, this.used) : this.used < lv.par3 ? 3 : this.used < lv.par2 ? 2 : this.used < this.limit ? 1 : 0;
+    const now = this.over === 'won' ? this.earned : this.used < lv.par3 ? 3 : this.used < lv.par2 ? 2 : this.used < this.limit ? 1 : 0;
     this.goalStars.forEach((s, k) => s.setTexture(k < now ? 'flatstar' : 'flatstar_empty'));
     const until = now === 3 ? lv.par3 : now === 2 ? lv.par2 : this.limit;
     this.goalT.setText(this.over === 'won' ? 'earned' : now ? `within ${until}` : 'no moves left');
@@ -475,8 +486,8 @@ export class GameScene extends Phaser.Scene {
   toast(msg, ms = 2600) {
     this.toastT?.destroy();
     const v = layout.view;
-    const t = text(this, layout.W / 2, v.y + 10, msg, font(20 * layout.ui, 14), '#ffffff', {
-      fontStyle: '700', backgroundColor: '#2d3142', padding: { x: 14, y: 8 }, wordWrap: { width: layout.W * 0.86 },
+    const t = text(this, v.x + v.w / 2, v.y + 10, msg, font(20 * layout.ui, 14), '#ffffff', {
+      fontStyle: '700', backgroundColor: '#2d3142', padding: { x: 14, y: 8 }, wordWrap: { width: v.w * 0.9 },
     }).setOrigin(0.5, 0);
     t.setDepth(50);
     this.toastT = t;
@@ -803,8 +814,8 @@ export class GameScene extends Phaser.Scene {
     }
     if (this.history.length >= 1 && this.doneTypes.size === 0 && this.sel === null) msg = `Stack each kind together. 3 of a kind get a ribbon!`;
     this.tutT?.destroy();
-    this.tutT = text(this, layout.W / 2, layout.view.y + 14, msg, font(22 * layout.ui, 15), '#ffffff', {
-      fontStyle: '700', backgroundColor: '#2d3142', padding: { x: 16, y: 9 }, wordWrap: { width: layout.W * 0.9 },
+    this.tutT = text(this, layout.view.x + layout.view.w / 2, layout.view.y + 14, msg, font(22 * layout.ui, 15), '#ffffff', {
+      fontStyle: '700', backgroundColor: '#2d3142', padding: { x: 16, y: 9 }, wordWrap: { width: layout.view.w * 0.92 },
     }).setOrigin(0.5, 0).setDepth(45);
   }
 
@@ -871,7 +882,8 @@ export class GameScene extends Phaser.Scene {
     this.tutT?.destroy();
     this.clearHint();
     cg.gameplayStop();
-    const stars = starsFor(this.lv, this.used);
+    // finishing always earns at least one star, also with the bonus moves from an ad
+    const stars = Math.max(1, starsFor(this.lv, this.used));
     this.earned = stars;
     const s = getSave();
     const before = totalStars(s);
@@ -914,13 +926,16 @@ export class GameScene extends Phaser.Scene {
     const c = this.add.container(0, 0);
     this.bannerC = c;
     const won = this.over === 'won';
-    const bh = layout.bottom - 8 * u;
-    const y0 = H - layout.bottom + 4 * u;
+    const side = layout.side;
+    const bx = side ? W - side + 6 * u : 8 * u;
+    const bwid = side ? side - 12 * u : W - 16 * u;
+    const bh = side ? H - layout.top - 12 * u : layout.bottom - 8 * u;
+    const y0 = side ? layout.top + 6 * u : H - layout.bottom + 4 * u;
     const bg = this.add.graphics();
     bg.fillStyle(won ? 0xfbf6ea : 0x2d3142, 0.97);
-    bg.fillRoundedRect(8 * u, y0, W - 16 * u, bh, 18 * u);
+    bg.fillRoundedRect(bx, y0, bwid, bh, 18 * u);
     bg.lineStyle(4 * u, won ? 0xffc83d : 0xe2434b, 1);
-    bg.strokeRoundedRect(8 * u, y0, W - 16 * u, bh, 18 * u);
+    bg.strokeRoundedRect(bx, y0, bwid, bh, 18 * u);
     c.add(bg);
     const ink = won ? '#2d3142' : '#ffffff';
     let title, sub;
@@ -945,10 +960,28 @@ export class GameScene extends Phaser.Scene {
       if (this.over === 'moves' && !this.adMovesUsed) btns.push([`+${AD_MOVES} moves (AD)`, 'green', 'i_video', () => this.offerAd('moves')]);
     }
     const titleT = text(this, 0, 0, title, font(30 * u, 18), ink, { fontStyle: '700' });
-    const subT = text(this, 0, 0, sub, font(17 * u, 12), ink).setAlpha(0.9);
+    const subT = text(this, 0, 0, sub, font(17 * u, 12), ink, side ? { wordWrap: { width: bwid - 24 * u } } : {}).setAlpha(0.9);
     const stars = won ? starsRow(this, 0, 0, this.earned, 34 * u, 4 * u) : [];
-    const buttons = btns.map(([l, col, ic, fn]) => button(this, 0, 0, l, fn, { width: 150 * u, height: bH, color: col, icon: ic, size: fs }));
+    const buttons = btns.map(([l, col, ic, fn]) => button(this, 0, 0, l, fn, { width: side ? bwid - 28 * u : 150 * u, height: bH, color: col, icon: ic, size: fs }));
     c.add([titleT, subT, ...stars, ...buttons]);
+    if (side) {
+      // everything stacked in the right column, buttons at the bottom
+      const cx = bx + bwid / 2;
+      let yy = y0 + 18 * u + titleT.height / 2;
+      for (const b of buttons) if (b.width > bwid - 12 * u) b.setScale((bwid - 12 * u) / b.width);
+      titleT.setPosition(cx, yy);
+      yy += titleT.height / 2 + 8 * u;
+      if (stars.length) {
+        stars.forEach((s, k) => s.setPosition(cx + (k - 1) * 38 * u, yy + 17 * u));
+        yy += 42 * u;
+      }
+      subT.setOrigin(0.5, 0).setPosition(cx, yy);
+      let by2 = y0 + bh - 14 * u - bH / 2;
+      for (const b of [...buttons].reverse()) {
+        b.setPosition(cx, by2);
+        by2 -= bH + 10 * u;
+      }
+    } else {
     // two rows in portrait (text, then buttons); one row in landscape
     const bw = buttons.reduce((a, b) => a + b.width, 0) + 12 * u * (buttons.length - 1);
     const placeButtons = (right, y) => {
@@ -971,6 +1004,7 @@ export class GameScene extends Phaser.Scene {
       subT.setOrigin(0, 0.5).setPosition(tx, y0 + bh * 0.72);
       stars.forEach((s, k) => s.setPosition(tx + titleT.width + 40 * u + k * 38 * u, y0 + bh * 0.36));
       placeButtons(W - 26 * u, y0 + bh / 2);
+    }
     }
     if (won && this.unlockedTheme) this.toast(`New shelf theme unlocked: ${this.unlockedTheme.name}! Try it from the menu.`, 4200);
     else if (won && this.mode === 'level' && this.levelN === 3) this.toast('Earn stars to unlock new shelf themes.', 3600);
@@ -1001,6 +1035,12 @@ export class GameScene extends Phaser.Scene {
     this.select(null);
     this.scene.launch('Overlay', { kind: 'pause', data: { mode: this.mode, level: this.levelN } });
     this.scene.pause();
+  }
+
+  /** Dev only (window.cgDebug.next): the solver's best next move from here, or null. */
+  debugNextMove() {
+    const res = quickSolve(this.lv, this.stacks);
+    return res.solved && res.moves.length ? res.moves[0] : null;
   }
 
   /** Dev only (window.cgDebug.win): finish the level with the solver's moves, then the normal win. */

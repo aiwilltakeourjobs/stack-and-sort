@@ -54,6 +54,10 @@ export function updateLayout(scene) {
   layout.top = Math.round(layout.portrait ? 84 * u + 74 * u : 84 * u); // top bar (portrait: a second row for the moves)
   layout.row1 = Math.round(84 * u);
   layout.bottom = Math.round(layout.portrait ? 168 * u : 100 * u); // labelled helper buttons
-  layout.view = { x: 0, y: layout.top, w: W, h: H - layout.top - layout.bottom };
+  // short landscape screens (phones on their side): the helpers and banners go in a column on
+  // the right instead of a bottom bar, so the shelves keep their height
+  layout.side = !layout.portrait && H * k < 520 ? Math.round(240 * u) : 0;
+  if (layout.side) layout.bottom = 0;
+  layout.view = { x: 0, y: layout.top, w: W - layout.side, h: H - layout.top - layout.bottom };
   return layout;
 }

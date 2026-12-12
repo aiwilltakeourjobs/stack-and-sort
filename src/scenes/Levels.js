@@ -34,7 +34,7 @@ export class LevelsScene extends Phaser.Scene {
     const { W, ui: u } = layout;
     const t = currentTheme();
     const ink = t.id === 'gems' ? '#ffffff' : t.ink;
-    const room = drawRoom(this, t);
+    const room = drawRoom(this, t, null, { floor: false });
     room.setScrollFactor(0);
     const s = getSave();
     const bs = tap(56 * u);
@@ -43,14 +43,17 @@ export class LevelsScene extends Phaser.Scene {
     let y = 16 * u + bs / 2;
     text(this, W / 2, y, 'Levels', font(40, 22), ink, { fontStyle: '700' });
     y += bs / 2 + 30;
-    const cols = 5;
-    const tile = Math.min(tap(110), (W - 40 - (cols - 1) * 14) / cols, 140);
+    const cols = W >= 1100 ? 10 : 5;
+    const rowsPer = 10 / cols;
+    const heads = [];
+    const tile = Math.min(Math.max(tap(96), 96), (W - 40 - (cols - 1) * 14) / cols, 120);
     const gap = Math.min(18, tile * 0.14);
     const cur = nextLevel(s);
     for (const ch of CHAPTERS) {
       const first = (ch.id - 1) * 10 + 1;
       let got = 0;
       for (let n = first; n < first + 10; n++) got += starsOf(s, n);
+      heads.push(y);
       text(this, W / 2, y, `${ch.id} · ${ch.name}   ★ ${got}/30`, font(26, 16), ink, { fontStyle: '700' });
       y += 34;
       for (let k = 0; k < 10; k++) {
@@ -60,7 +63,7 @@ export class LevelsScene extends Phaser.Scene {
         const yy = y + r * (tile + gap) + tile / 2;
         this.tile(x, yy, tile, n, isOpen(s, n), starsOf(s, n), n === cur);
       }
-      y += 2 * (tile + gap) + 24;
+      y += rowsPer * (tile + gap) + 24;
     }
     // bonus levels: open once all 60 have a star
     const allDone = levelsDone(s) >= MAIN_LEVELS;
@@ -71,11 +74,10 @@ export class LevelsScene extends Phaser.Scene {
     if (!allDone) b.setEnabled(false);
     y += 100;
     enableScroll(this, y);
-    // start scrolled to the current chapter
+    // start scrolled so the current chapter is in view (chapter 1: the top, with the title)
     const chIdx = Math.min(5, Math.floor((Math.min(cur, MAIN_LEVELS) - 1) / 10));
     const cam = this.cameras.main;
-    const target = 16 * u + bs + 30 + chIdx * (34 + 2 * (tile + gap) + 24) - 20;
-    cam.scrollY = Math.max(0, Math.min(target, y - layout.H));
+    cam.scrollY = chIdx === 0 ? 0 : Math.max(0, Math.min(heads[chIdx] - 30, y - layout.H));
   }
 
   tile(x, y, size, n, open, stars, current) {

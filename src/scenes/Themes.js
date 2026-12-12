@@ -35,7 +35,7 @@ export class ThemesScene extends Phaser.Scene {
     const { W, ui: u } = layout;
     const t = currentTheme();
     const ink = t.id === 'gems' ? '#ffffff' : t.ink;
-    drawRoom(this, t).setScrollFactor(0);
+    drawRoom(this, t, null, { floor: false }).setScrollFactor(0);
     const s = getSave();
     const have = totalStars(s);
     const bs = tap(56 * u);

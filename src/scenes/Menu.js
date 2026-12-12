@@ -6,7 +6,7 @@ import { getSave } from '../save.js';
 import { nextLevel, totalStars, starsOf, liveStreak } from '../save-schema.js';
 import { todayKey, MAIN_LEVELS } from '../logic/levels.js';
 import { currentTheme, IW, IH } from '../theme.js';
-import { button, iconButton, soundButton, text, vstack } from '../ui.js';
+import { button, hstack, iconButton, soundButton, text, vstack } from '../ui.js';
 import { syncMusic } from '../sound.js';
 import { drawRoom } from './room.js';
 
@@ -65,9 +65,16 @@ export class MenuScene extends Phaser.Scene {
       button(this, 0, 0, 'Levels', () => this.scene.start('Levels'), { width: (bw - 16) / 2, color: 'blue', icon: 'i_menuGrid' }),
       button(this, 0, 0, 'Themes', () => this.scene.start('Themes'), { width: (bw - 16) / 2, color: 'blue', icon: 'i_shelf' }),
     ];
-    const stack = vstack(this, [logo, title, sub, 10, play, daily, row], { gap: 16 });
     const avail = H - 2 * (16 * u + bs);
-    stack.setScale(Math.min(1, avail / stack.height, (W - 30) / stack.width));
+    let stack = vstack(this, [logo, title, sub, 10, play, daily, row], { gap: 16 });
+    if (W > H && stack.height * 0.85 > avail) {
+      // short landscape (phones on their side): title on the left, buttons on the right, so the
+      // buttons keep their full finger size
+      stack.removeAll(false);
+      stack.destroy();
+      stack = hstack(this, [vstack(this, [logo, title, sub], { gap: 12 }), vstack(this, [play, daily, row], { gap: 16 })], 50);
+    }
+    stack.setScale(Math.min(1.3, avail / stack.height, (W - 30) / stack.width)); // tall phones: a little bigger
     stack.setPosition(W / 2, H / 2 + 10);
   }
 

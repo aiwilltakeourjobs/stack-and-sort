@@ -268,17 +268,15 @@ export function buildSwatch(scene, t) {
   g.fillStyle(t.woodDark, 1);
   g.fillRect(12, H - 16, W - 24, 6);
   rt.draw(g);
-  const img = scene.make.image({ x: 0, y: 0, key: `it_${t.id}_0`, add: false }).setOrigin(0.5, 1);
+  // stamp() records each draw (draw() of one reused object would replay only its last state)
   [[2, 0], [5, 1], [0, 2]].forEach(([kind, row]) => {
-    img.setTexture(`it_${t.id}_${kind}`);
-    img.setPosition(W / 2, H - 30 - row * (IH - 6) * 0.9);
-    img.setScale(0.9);
-    rt.draw(img);
+    rt.stamp(`it_${t.id}_${kind}`, null, W / 2, H - 30 - row * IH * 0.7, { originX: 0.5, originY: 1, scale: 0.78 });
   });
+  rt.render(); // Phaser 4 buffers draw commands until render()
   if (scene.textures.exists(key)) scene.textures.remove(key);
   rt.saveTexture(key);
+  rt.destroy(); // keeps the saved texture
   g.destroy();
-  img.destroy();
   return key;
 }
 
