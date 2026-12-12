@@ -1,6 +1,11 @@
-// Per-game settings. `npm run new-game` rewrites GAME_ID.
-export const GAME_ID = 'stack-and-sort'; // namespaces the localStorage fallback so games on one origin don't share saves
-export const LEVELS_FOR_100 = 20; // level count we call "100% complete"
-export const WIDTH = 1280; // logical 16:9 resolution; the Scale manager letterboxes it to any screen
-export const HEIGHT = 720;
-export const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+// Per-game settings.
+export const GAME_ID = 'stack-and-sort'; // namespaces the localStorage fallback
+export const TITLE = 'Stack & Sort';
+export const FONT = 'Fredoka, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+
+export const FREE_UNDOS = 3; // per level attempt
+export const AD_UNDOS = 3; // a rewarded ad gives this many more
+export const AD_MOVES = 5; // "+5 moves" rewarded ad, once per attempt
+export const FREE_HINT_UNTIL = 5; // hints are free up to this level (and once on the daily)
+export const FIRST_AD_LEVEL = 4; // no midgame ads before finishing this level
+export const DAILY_UNLOCK = 5; // the daily puzzle opens after this level

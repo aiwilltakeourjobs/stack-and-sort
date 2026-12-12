@@ -1,43 +1,83 @@
 import Phaser from 'phaser';
 import cg from '@cg';
-import { getProgress } from '../progress.js';
-import { button, soundToggle, text } from '../ui.js';
+import { TITLE, DAILY_UNLOCK } from '../config.js';
+import { layout, updateLayout, tap, font } from '../layout.js';
+import { getSave } from '../save.js';
+import { nextLevel, totalStars, starsOf, liveStreak } from '../save-schema.js';
+import { todayKey, MAIN_LEVELS } from '../logic/levels.js';
+import { currentTheme, IW, IH } from '../theme.js';
+import { button, iconButton, soundButton, text, vstack } from '../ui.js';
+import { syncMusic } from '../sound.js';
+import { drawRoom } from './room.js';
 
-// Menu: one click (or Enter/Space) to gameplay.
+// Menu (returning players): Play, Daily, Levels, Themes, Settings.
 export class MenuScene extends Phaser.Scene {
   constructor() {
     super('Menu');
   }
 
   create() {
-    cg.gameplayStop(); // menus are breaks
-    const { width, height } = this.scale;
-    const p = getProgress();
+    cg.gameplayStop();
+    syncMusic();
+    const relayout = () => this.scene.isActive() && this.build();
+    this.game.events.on('relayout', relayout);
+    this.events.once('shutdown', () => this.game.events.off('relayout', relayout));
+    this.events.on('resume', () => this.build());
+    this.build();
+  }
 
-    // A few floating coins as decoration.
-    for (let i = 0; i < 9; i++) {
-      const c = this.add.sprite(120 + i * 130, 140 + (i % 3) * 200, 'coin').play('coin-spin').setScale(1.5).setAlpha(0.35);
-      this.tweens.add({ targets: c, y: c.y + 24, duration: 1400 + i * 90, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
-    }
+  syncSound() {
+    this.spk?.sync();
+  }
 
-    text(this, width / 2, height / 2 - 140, 'Coin Dash', 96, '#ffd23f', { fontStyle: 'bold', stroke: '#b8860b', strokeThickness: 8 });
-    text(
-      this,
-      width / 2,
-      height / 2 - 40,
-      cg.isMobile ? 'Touch and hold to steer. Grab coins, dodge the rest.' : 'WASD / arrows, or hold the mouse to steer. Esc pauses.',
-      26,
-    );
+  build() {
+    updateLayout(this);
+    this.children.removeAll(true);
+    const { W, H, ui: u } = layout;
+    const t = currentTheme();
+    drawRoom(this, t);
+    const s = getSave();
+    const ink = t.id === 'gems' ? '#ffffff' : t.ink;
+    const bs = tap(56 * u);
+    this.spk = soundButton(this, W - 16 * u - bs / 2, 16 * u + bs / 2, bs, () => this.toast('Sound is muted by the site settings.'));
+    iconButton(this, 16 * u + bs / 2, 16 * u + bs / 2, 'i_gear', () => this.openSettings(), { size: bs, color: 'blue' });
+    // title: a small stack of items above the name
+    const logo = this.add.container(0, 0);
+    const lw = Math.min(W * 0.32, 230), lh = (lw * IH) / IW;
+    [6, 3, 0].forEach((k, i) => logo.add(this.add.image((i - 1) * lw * 0.05, -i * lh * 0.9, `it_${t.id}_${k}`).setDisplaySize(lw, lh)));
+    logo.setSize(lw, lh * 3);
+    logo.list.forEach((o) => (o.y += lh));
+    const title = text(this, 0, 0, TITLE, font(Math.min(84, W / 9), 30), ink, { fontStyle: '700', stroke: '#ffffff', strokeThickness: t.id === 'gems' ? 0 : 6 });
+    const stars = totalStars(s);
+    const sub = text(this, 0, 0, `★ ${stars} / ${MAIN_LEVELS * 3}`, font(26, 16), ink, { fontStyle: '700' });
+    const bw = Math.min(420, W - 80);
+    const n = nextLevel(s);
+    const playLabel = n > MAIN_LEVELS ? `Bonus level ${n}` : s.stars.length || s.run ? `Play level ${n}` : 'Play';
+    const play = button(this, 0, 0, playLabel, () => this.scene.start('Game', { mode: 'level', level: n }), { width: bw, height: 84, color: 'green', icon: 'i_next', size: 34 });
+    const today = todayKey();
+    const dailyOpen = starsOf(s, DAILY_UNLOCK) > 0;
+    const doneToday = !!s.daily.stars[today];
+    const streak = liveStreak(s, today);
+    const dLabel = !dailyOpen ? `Daily puzzle (after level ${DAILY_UNLOCK})` : doneToday ? `Daily done ✓  streak ${streak}` : streak ? `Daily puzzle · streak ${streak}` : 'Daily puzzle';
+    const daily = button(this, 0, 0, dLabel, () => dailyOpen && this.scene.start('Game', { mode: 'daily', date: today }), { width: bw, color: 'yellow', icon: dailyOpen ? 'i_calendar' : 'i_locked' });
+    if (!dailyOpen) daily.setEnabled(false);
+    const row = [
+      button(this, 0, 0, 'Levels', () => this.scene.start('Levels'), { width: (bw - 16) / 2, color: 'blue', icon: 'i_menuGrid' }),
+      button(this, 0, 0, 'Themes', () => this.scene.start('Themes'), { width: (bw - 16) / 2, color: 'blue', icon: 'i_shelf' }),
+    ];
+    const stack = vstack(this, [logo, title, sub, 10, play, daily, row], { gap: 16 });
+    const avail = H - 2 * (16 * u + bs);
+    stack.setScale(Math.min(1, avail / stack.height, (W - 30) / stack.width));
+    stack.setPosition(W / 2, H / 2 + 10);
+  }
 
-    const start = () => this.scene.start('Game', { level: getProgress().level });
-    button(this, width / 2, height / 2 + 60, p.level > 1 ? `Continue (level ${p.level})` : 'Play', start, { width: 420 });
-    if (p.bank > 0) text(this, width / 2, height / 2 + 140, `Bank: ${p.bank} coins`, 22, '#ffd23f');
-    this.input.keyboard.once('keydown-ENTER', start);
-    this.input.keyboard.once('keydown-SPACE', start);
+  toast(msg) {
+    const t = text(this, layout.W / 2, layout.H - 60, msg, font(20, 14), '#ffffff', { backgroundColor: '#2d3142', padding: { x: 14, y: 8 } });
+    this.tweens.add({ targets: t, alpha: 0, delay: 2400, duration: 400, onComplete: () => t.destroy() });
+  }
 
-    soundToggle(this);
-    if (cg.env !== 'crazygames') {
-      text(this, 10, height - 14, `SDK: ${cg.env}, device: ${cg.deviceType()}, save: ${cg.dataSource}`, 14, '#8899aa').setOrigin(0, 0.5);
-    }
+  openSettings() {
+    this.scene.launch('Overlay', { kind: 'settings', from: 'Menu' });
+    this.scene.pause();
   }
 }

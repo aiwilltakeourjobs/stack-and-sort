@@ -1,10 +1,16 @@
 import Phaser from 'phaser';
 import cg from '@cg';
 import { text } from '../ui.js';
+import { TITLE } from '../config.js';
+import { buildThemeTextures, buildUiTextures } from '../theme.js';
+import { getSave } from '../save.js';
+import { syncMusic } from '../sound.js';
+import { nextLevel } from '../save-schema.js';
 
-// Preload: loads every asset with a progress bar, wrapped in
-// cg.loadingStart() / cg.loadingStop(). Paths are relative to index.html,
-// so public/assets/... is loaded as assets/...
+const SOUNDS = ['place1', 'place2', 'place3', 'slide', 'click', 'error', 'star', 'aim', 'win', 'lose', 'twist', 'bosswin', 'tie', 'tie2'];
+const ICONS = ['pause', 'audioOn', 'audioOff', 'musicOn', 'musicOff', 'return', 'question', 'home', 'menuGrid', 'locked', 'unlocked', 'next', 'checkmark', 'gear', 'trophy', 'video', 'rewind'];
+
+// Preload: every asset (under 1 MB) with a progress bar, inside cg.loadingStart/Stop.
 export class PreloadScene extends Phaser.Scene {
   constructor() {
     super('Preload');
@@ -13,32 +19,42 @@ export class PreloadScene extends Phaser.Scene {
   preload() {
     cg.loadingStart();
     const { width, height } = this.scale;
-    text(this, width / 2, height / 2 - 50, 'Loading…', 28);
-    this.add.rectangle(width / 2, height / 2, 408, 28).setStrokeStyle(2, 0xffffff, 0.6);
-    const bar = this.add.rectangle(width / 2 - 200, height / 2, 400, 20, 0xffd23f).setOrigin(0, 0.5);
+    text(this, width / 2, height / 2 - 60, TITLE, 44, '#4a3322', { fontStyle: '700' });
+    this.cameras.main.setBackgroundColor('#f3e6cf');
+    this.add.rectangle(width / 2, height / 2 + 10, 408, 28).setStrokeStyle(3, 0x6f4527, 0.7);
+    const bar = this.add.rectangle(width / 2 - 200, height / 2 + 10, 400, 20, 0x3fa45b).setOrigin(0, 0.5);
     bar.scaleX = 0;
     this.load.on('progress', (v) => (bar.scaleX = v));
     this.load.on('loaderror', (file) => console.error('Failed to load', file.key, file.src));
 
     this.load.setPath('assets/');
-    // Texture atlas (TexturePacker "JSON Hash", the format most packs and packers export).
-    this.load.atlas('sprites', 'sprites/demo-atlas.png', 'sprites/demo-atlas.json');
-    // Uniform spritesheet (a strip/grid of equal frames, common in Kenney/CraftPix packs).
-    this.load.spritesheet('coin', 'sprites/coin-spin.png', { frameWidth: 32, frameHeight: 32 });
-    // Sounds. Prefer .ogg/.mp3 for anything longer than a blip; list several formats if you have them.
-    this.load.audio('coin', 'audio/coin.wav');
-    this.load.audio('hit', 'audio/hit.wav');
-    this.load.audio('win', 'audio/win.wav');
+    for (const c of ['blue', 'green', 'yellow', 'grey']) this.load.image(`btn_${c}`, `ui/btn_${c}.png`);
+    for (const c of ['blue', 'yellow', 'grey']) this.load.image(`round_${c}`, `ui/round_${c}.png`);
+    for (const k of ICONS) this.load.image(`i_${k}`, `icons/${k}.png`);
+    for (const k of ['sparkle', 'dot', 'ring']) this.load.image(`fx_${k}`, `fx/${k}.png`);
+    for (const k of SOUNDS) this.load.audio(k, [`audio/${k}.ogg`, `audio/${k}.m4a`]);
+    this.load.audio('music', 'music/calm-loop.mp3');
   }
 
   create() {
-    this.anims.create({
-      key: 'coin-spin',
-      frames: this.anims.generateFrameNumbers('coin', { start: 0, end: 7 }),
-      frameRate: 12,
-      repeat: -1,
-    });
+    buildUiTextures(this);
+    buildThemeTextures(this);
     cg.loadingStop();
-    this.scene.start('Menu');
+    syncMusic();
+    const first = this.registry.get('firstScene');
+    if (first) return this.scene.start(first);
+    const s = getSave();
+    // dev only: ?level=N or ?daily=YYYY-MM-DD jumps straight there (not in the production build)
+    const q = new URLSearchParams(location.search);
+    if (import.meta.env.DEV && q.get('level')) return this.scene.start('Game', { mode: 'level', level: +q.get('level') });
+    if (import.meta.env.DEV && q.get('daily')) return this.scene.start('Game', { mode: 'daily', date: q.get('daily') });
+    // New players land straight in level 1 (one click from the portal to playing).
+    if (!s.stars.length && !(s.run && s.run.moves.length)) this.scene.start('Game', { mode: 'level', level: 1 });
+    else if (s.run && s.run.moves.length) {
+      // pick up the level that was left half-done
+      const id = s.run.id;
+      if (id[0] === 'D') this.scene.start('Game', { mode: 'daily', date: id.slice(1) });
+      else this.scene.start('Game', { mode: 'level', level: +id.slice(1) || nextLevel(s) });
+    } else this.scene.start('Menu');
   }
 }
