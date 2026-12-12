@@ -1,6 +1,6 @@
 # Stack & Sort (working title)
 
-A calm shelf-sorting puzzle for CrazyGames: stack matching items, finish stacks of one kind, use as few moves as you can. 60 levels in 6 chapters (labels, mystery wraps, padlocks, conveyor, cubbies), endless bonus levels, a daily puzzle, star ratings and six unlockable shelf themes. Phaser 4 + `src/cg.js` (CrazyGames SDK v3). Design: [docs/DESIGN.md](docs/DESIGN.md). Levels: [docs/LEVELS.md](docs/LEVELS.md).
+A calm 3D shelf-sorting puzzle for CrazyGames: lift clay pieces onto a birch shelf, stack matching kinds, and finish each level in as few moves as you can. 60 levels in 6 chapters (labels, mystery wraps, padlocks, conveyor, cubbies), endless bonus levels, a daily puzzle, star ratings and six unlockable shelf themes. Three.js 0.187 with an HTML/CSS overlay, plus `src/cg.js` (CrazyGames SDK v3). Art direction "Clay Atelier" and design: [docs/DESIGN.md](docs/DESIGN.md). Levels: [docs/LEVELS.md](docs/LEVELS.md).
 
 ```bash
 npm install
@@ -11,7 +11,16 @@ npm run build        # dist/ + release/stack-and-sort-<version>.zip, with the up
 python3 -m http.server 8103 --bind 127.0.0.1 --directory dist   # play the production build
 ```
 
-Dev only (`npm run dev`, never in the build): `?level=N` or `?daily=YYYY-MM-DD` jumps straight to a puzzle; `window.cgDebug.win()` finishes the current level with the solver's moves.
+```
+src/main.js          boot, screens, layout, input, SDK hooks (gameplayStart/Stop, ads)
+src/game.js          one level in play: moves, undo, hints, win/lose, saves the run
+src/screens.js       menu, levels, themes, modal sheets
+src/three/           world.js (renderer, camera fit, lights, tweens), board.js (shelf + pieces), kit.js (kinds, themes, geometry)
+src/logic/           engine-free puzzle rules, A* solver, generator, levels (unit-tested)
+src/audio.js         Web Audio sfx + music; no AudioContext until a gesture with sound on
+```
+
+Dev only: `?level=N` or `?daily=YYYY-MM-DD` (with `npm run dev`) jumps straight to a puzzle. Outside CrazyGames, `window.cgDebug` has `win()` (finish with the solver's moves), `next()` (the best next move), `move(i, j)`, `level(n)` and `step(ms)` (runs the render loop by hand for a hidden tab).
 
 ---
 

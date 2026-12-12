@@ -23,6 +23,15 @@ test('garbage and old data become a valid save', () => {
   assert.deepEqual(r.run.moves, [[0, 1]]);
 });
 
+test('a run keeps the "+5 moves bought" flag and the opened wraps; bad values are dropped', () => {
+  const ok = sanitize({ run: { id: 'L25', moves: [[0, 1]], ad: true, hid: [[1, 0], [], [0]] } }).run;
+  assert.equal(ok.ad, true);
+  assert.deepEqual(ok.hid, [[1, 0], [], [0]]);
+  const bad = sanitize({ run: { id: 'L25', moves: [], ad: 'yes', hid: [[2], 'x'] } }).run;
+  assert.equal(bad.ad, false);
+  assert.equal(bad.hid, null);
+});
+
 test('stars keep the best result and open the next level', () => {
   const s = fresh();
   setStars(s, 1, 2);

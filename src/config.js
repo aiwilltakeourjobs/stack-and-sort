@@ -1,7 +1,7 @@
 // Per-game settings.
 export const GAME_ID = 'stack-and-sort'; // namespaces the localStorage fallback
 export const TITLE = 'Stack & Sort';
-export const FONT = 'Fredoka, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+export const FONT = '"Space Grotesk", "Avenir Next", "Segoe UI", system-ui, sans-serif'; // bundled, see src/style.css
 
 export const FREE_UNDOS = 3; // per level attempt
 export const AD_UNDOS = 3; // a rewarded ad gives this many more

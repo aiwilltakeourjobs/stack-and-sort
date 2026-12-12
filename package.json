@@ -2,7 +2,7 @@
   "name": "stack-and-sort",
   "version": "0.1.0",
   "private": true,
-  "description": "Stack & Sort: an HTML5 game for CrazyGames (phaser).",
+  "description": "Stack & Sort: a calm 3D shelf-sorting puzzle for CrazyGames (three.js).",
   "type": "module",
   "scripts": {
     "dev": "node scripts/dev.mjs",
@@ -16,7 +16,7 @@
     "node": ">=20.19"
   },
   "dependencies": {
-    "phaser": "4.3.0"
+    "three": "0.187.0"
   },
   "devDependencies": {
     "vite": "8.4.2"

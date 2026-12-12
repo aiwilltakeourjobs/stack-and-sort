@@ -1,6 +1,20 @@
 # Stack & Sort (working title): design
 
-A calm sorting puzzle for CrazyGames. Tidy messy shelves by stacking matching items. There is no timer. Each level has a move limit, and the stars depend on how few moves you use. Phaser 4 + `src/cg.js` (CrazyGames SDK v3).
+A calm sorting puzzle for CrazyGames. Tidy messy shelves by stacking matching items. There is no timer. Each level has a move limit, and the stars depend on how few moves you use. **Three.js 3D** (0.187, from the template's Three starter) with an HTML/CSS overlay, and `src/cg.js` (CrazyGames SDK v3).
+
+> v2 (Dec 2026): rebuilt in 3D on the user's request ("don't make them like the 2 we already made"). The puzzle rules, solver, generator, levels and save schema are unchanged; the look, the engine and the UI are new. See §0.
+
+## 0. Art direction: "Clay Atelier"
+
+One direction, chosen so it shares nothing with our first two games (no Phaser, no Fredoka or rounded-bubble fonts, no cream cards, no Kenney panels).
+
+- **Pieces:** chunky matte clay slabs (rounded boxes) with a raised emblem pressed into the front. Each kind has its own emblem *and* colour (heart, leaf, star, moon, flower, diamond, drop, sun), so colour vision isn't needed. The first kinds are the most different (terracotta, sage, mustard, dusty blue), because the early levels use them.
+- **Set:** a pale birch shelf unit in a quiet room with a panelled wall, seen through a 28° lens with a slight **12° downward tilt**, so you see the tops of the stacks.
+- **Light:** a soft warm key light from the upper left with tight contact shadows, a sky/ground fill and a cool rim. Neutral tone mapping, no post-processing.
+- **Motion:** picking a stack lifts its top run with a little overshoot. A move arcs up and over, swinging slightly towards the camera, then lands with a squash-and-settle. Finished stacks get a ribbon that grows up the stack, padlocks pop their shackle and drop away, opened wraps swell, and a win sends a hop wave across the shelf.
+- **Palette:** an oatmeal/sand room (#EFE6D8) with ink (#2B2A33) for outlines and text, plus muted terracotta, sage, mustard, dusty blue, plum, peach and teal pieces.
+- **UI:** flat rectangular "paper tag" panels and buttons (#FFFBF3) with 2 px ink outlines, 4 px corners and a hard 3–4 px offset ink shadow that the button presses into. Line icons drawn for the game. The font is **Space Grotesk** (Google Fonts, SIL OFL), bundled locally.
+- **Phones:** everything is low-poly and made in code (no models or textures to download). Pieces and emblems are `InstancedMesh`es and the shelf unit is merged into 3 meshes, so a full level is about 20 draw calls and 45k triangles. It renders only when something moves. DPR is capped (1.25 on low-end, 2 otherwise) with one 512–1024 px shadow map, and an automatic fallback drops to DPR 1 with no shadows if animated frames average under 40 fps.
 
 ## 1. What's out there, and how we differ
 
@@ -25,7 +39,7 @@ The CrazyGames "Sorting" tag holds about 59 games (checked 2026-12-12). The big 
 2. **Items you can tell apart without colour.** Every kind has its own colour *and* its own emblem (heart, star, leaf, moon...), so the game works for colour-blind players. Ball, water and nut sorts rely on colour alone.
 3. **A new shelf mechanic every 10 levels:** labels, mystery wraps, padlocks, conveyor, cubbies. The others mostly add colours and tubes.
 4. **Fair mystery items.** A wrapped item is never hidden under an item of its own kind, so what you pick up is always exactly what you see. Wrapped levels get extra move slack, because you can't plan perfectly blind.
-5. **A cosy look:** a wooden bookcase in a warm room, books lying flat that stack with a soft clack, and finished stacks tied with a ribbon. Shelf themes unlock with stars.
+5. **A tactile 3D look:** clay pieces you lift and drop onto a birch shelf, in soft light with real shadows. Finished stacks get tied with a ribbon. Shelf themes unlock with stars.
 
 **Title check:** no CrazyGames page exists at stack-and-sort, stack-sort or stack-n-sort. **Stack & Shop** (Nov 2026) is a near-collision, and "Stack & Sort" / "Stack N Sort" are used on app stores and Steam. It is legal but generic. See open question Q1.
 
@@ -67,11 +81,11 @@ Each chapter opens with a one-line intro card when its first level starts ("A pa
 - 2★: halfway between the 3★ par and the limit
 - 1★: within the move limit, which is `fewest + max(3, ⌈fewest × slack⌉)`. The slack is 100% on L1–3, then falls from 65% to 38% through each chapter (+25% when wrapped)
 
-**Shelf themes (cosmetic, unlocked by total stars):** Bookshop (0★, books), Bakery (macarons, 25★), Toy Box (wooden blocks, 60★), Tea House (cups and bowls, 100★), Laundry (folded towels, 140★), Gem Vault (crystal slabs, 170★ of 180). Each theme changes the items, the shelf wood and the wall colour. The emblems stay the same, so every theme can be told apart without colour.
+**Shelf themes (cosmetic, unlocked by total stars):** Clay (0★), Glaze (glossy ceramic, 25★), Toy Wood (60★), Felt (100★), Stone (140★), Night Kiln (dark room with glowing emblems, 170★ of 180). Each theme changes the pieces' finish (roughness, saturation), the shelf wood, the wall and the floor. The emblems stay the same, so every theme can be told apart without colour.
 
 ## 4. Level generator and solver (provably solvable)
 
-Everything lives in `src/logic/`, with no Phaser or SDK imports, and is tested in Node (`npm test`).
+Everything lives in `src/logic/`, with no Three.js, DOM or SDK imports, and is tested in Node (`npm test`).
 
 - `rules.js`: spots, moves, completion, padlocks, belt, cubbies, mystery reveals.
 - `solver.js`: **A\*** over canonical states, where interchangeable spots are sorted so mirrored positions count once. The heuristic is admissible: Σ(runs − 1) on shelves, plus all runs on cubbies and the belt, plus (spots whose bottom run is kind t) − 1 for each kind. One move changes it by at most 1, so A\* returns a **proven optimal** solution. A test checks it against uniform-cost search on 120 random deals. Typical levels are solved in under 5 ms with fewer than 200 expansions.
@@ -102,22 +116,23 @@ Generated numbers are in `docs/LEVELS.md`. The fewest moves rise from 3 (L1) to 
 
 ## 7. Screens and layout
 
-- **Game:**
-  - Top bar: Menu, a "Level 12 · Labels" title, a moves pill ("Moves 7 / 20") with a 3★/2★ marker, and the speaker button (crossed out and red when muted).
-  - Bottom bar: **labelled** Undo (count), Restart, Hint (FREE or AD badge).
-  - The board fills the space in between. Spots are laid out in the grid with the most columns that gives the biggest items: 1–2 rows in landscape, up to 4 rows in portrait.
-- **Win and lose banners** sit in the bottom-bar area (or the top in landscape when space is short), never over the shelves.
-- **Menu** (returning players): Continue (level N), Levels, Daily, Themes, Settings.
+- **Game** (HTML over the 3D canvas):
+  - Top bar: Menu, a "Level 12 / Chapter 2: Labels" title, a moves tag ("7 moves left", plus the stars still possible and "in 9 or fewer"), and the labelled speaker button (crossed out when muted).
+  - Dock: **labelled** Undo (count or AD), Restart, Hint (FREE or AD). It sits at the bottom, or in a right-hand column on short landscape screens (phones on their side).
+  - The camera frames the shelf unit into the space left between the bars (it backs off until the unit fits, then a view offset centres it). Spots are laid out in the grid that gives the biggest pieces for that space's shape: one or two rows in landscape, up to four in portrait. The conveyor's queue is counted in the width.
+  - Picking: each spot's cell is projected to a screen rectangle. Tap a stack, then tap where it goes, or drag from one to the other. Keys 1–9/0 pick spots; U undo, R restart, H hint, Esc pause. Legal targets glow on their plank.
+- **Win and lose banners** replace the dock (the camera glides to make room), never over the shelves.
+- **Menu:** the next level's shelf in 3D behind a paper card: Play/Continue level N, Daily, Levels, Themes, plus Settings and Sound in the corners. First-time players skip it and land in level 1.
 - **Levels:** chapters with star counts, 10 tiles each, and bonus level access after 60.
-- **Themes:** 6 cards, locked ones showing "★ needed".
-- **Responsive:** the canvas takes the viewport's shape (short side 720 game px), with no letterboxing. `layout.js` comes from the TTT game. On rotation, scenes re-lay out on `relayout` without restarting, so the level state is kept. Buttons are ≥ 46 CSS px and text ≥ 14 CSS px.
+- **Themes:** 6 cards with a swatch, locked ones showing the stars needed. Picking one re-themes the 3D room at once.
+- **Responsive:** the canvas fills the viewport (safe areas respected) with no letterboxing. CSS scales the UI from the viewport. On resize or rotation the bars reflow and the camera re-frames; the level state is untouched. Buttons are ≥ 44 CSS px and text ≥ 12 CSS px.
 
 ## 8. CrazyGames SDK
 
 | Hook | Where |
 |---|---|
-| loadingStart/Stop | Preload |
-| gameplayStart | level start, after unpause, after a banner's "keep playing" (+5 moves) |
+| loadingStart/Stop | around the audio and font loads in `boot()` |
+| gameplayStart | while a level is in play with no sheet open and no ad running (`syncGameplay()` in main.js): level start, after an intro card or pause sheet closes, after +5 moves, after an undo out of a lose banner |
 | gameplayStop | win, lose and stuck banners, pause, menu, levels, themes |
 | midgame ad | on **Next** after a win, from level 4. Never after a loss or on Retry. 3-min cooldown in cg.js |
 | rewarded ad | +5 moves (out of moves, once per attempt), +3 undos, hint (from level 6) |
@@ -133,14 +148,13 @@ Save v1: `{ v: 1, stars: "3321…" (one char per level), next, bonus, daily: { l
 
 Everything is CC0 or OFL. Only the files we use ship, and each is logged in `CREDITS.md`.
 
-- **Items, shelves, ribbons, padlocks, belt, cubbies, wraps, room:** drawn in code at start-up (Phaser Graphics → textures), one texture set per theme. Emblems are code-drawn vector shapes. Nothing is third-party.
-- **UI:** Kenney **UI Pack** (buttons, stars), Kenney **Game Icons** (pause, home, undo/return, question, audio on/off, lock, next, grid). CC0.
-- **FX:** Kenney **Particle Pack** (sparkle, circle). CC0.
+- **3D: pieces, emblems, shelf unit, ribbons, padlocks, belt, cubbies, wraps, room:** all built in code from Three.js geometry (rounded boxes, extruded emblem shapes, boxes). No models or textures. Nothing is third-party.
+- **UI:** HTML/CSS, with line icons, stars and the tutorial hand drawn as inline SVG for this game. No sprite panels.
 - **Sound:** Kenney **Casino Audio** (chip-lay: the stacking clack), **Interface Sounds** (select, error, confirmation), **Music Jingles** (win). CC0.
 - **Music:** "Calm Loop" by wipics (OpenGameArt, CC0), at a low volume, with its own toggle.
-- **Font:** Fredoka (Google Fonts, SIL OFL 1.1), bundled locally with the licence shipped.
+- **Font:** Space Grotesk (Google Fonts, SIL OFL 1.1), bundled locally with the licence shipped. Downloaded once, with the user's approval.
 
-All the Kenney packs were already downloaded (with approval) for our earlier games. Fredoka and the music already ship in `ttt-till-ai-loses`. **No new downloads are needed.** No CraftPix assets are used.
+The sounds come from Kenney packs already downloaded (with approval) for our earlier games, and the music already ships in `ttt-till-ai-loses`. The only new download was the font (approved). No CraftPix assets are used.
 
 ## 10. Open questions (defaults in bold, already applied)
 
@@ -150,5 +164,6 @@ All the Kenney packs were already downloaded (with approval) for our earlier gam
 4. **Fail state:** **out of moves gives a banner with Undo / Restart / +5 moves (ad).** The game doesn't punish you; there are no lives or energy.
 5. **Music:** **reuse the calm CC0 loop at low volume**, on by default and site mute respected. A distinct track can replace it later (needs a download).
 6. **Orientation:** **both**, fully responsive like our other two games.
+9. **3D or 2D?** **3D, Three.js** (user direction, Dec 2026). The puzzle stays a clean grid of shelves, so it reads like 2D but feels physical.
 7. **Daily unlock:** **after level 5**, so the first session stays on the tutorial curve.
 8. **Theme unlocks:** **by total stars** (no ads, no currency).
