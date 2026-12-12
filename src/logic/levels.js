@@ -1,0 +1,58 @@
+// Every playable puzzle: the 60 main levels (levels-data.js, made offline by tools/gen-levels.mjs),
+// the endless bonus levels after 60 and the daily puzzle (both dealt at runtime from a seed,
+// with the same solver checks, so they are the same for every player).
+import LEVELS from './levels-data.js';
+import { pickLevel } from './generator.js';
+import { hashSeed, rng, randInt } from './rng.js';
+import { chapterOf } from './plan.js';
+
+export const MAIN_LEVELS = LEVELS.length; // 60
+
+const cache = new Map();
+
+/** A level by number (1-based). 61+ are bonus levels. */
+export function getLevel(n) {
+  if (n <= MAIN_LEVELS) return LEVELS[n - 1];
+  if (!cache.has(n)) cache.set(n, { ...mixed(hashSeed(`bonus-${n}`), 0.55 + 0.4 * rng(n)()), n, ch: chapterOf(n).id });
+  return cache.get(n);
+}
+
+/** Today's key, in UTC so everyone shares one daily puzzle. */
+export function todayKey(d = new Date()) {
+  return d.toISOString().slice(0, 10);
+}
+
+/** The daily puzzle for a date key (YYYY-MM-DD). */
+export function getDaily(key) {
+  const id = `daily-${key}`;
+  if (!cache.has(id)) cache.set(id, { ...mixed(hashSeed(id), 0.6), n: 0, ch: 0, daily: key });
+  return cache.get(id);
+}
+
+/**
+ * A mixed level: 5-7 kinds and one or two mechanics, picked from a seed. Retries with new
+ * seeds until the solver proves one (it nearly always succeeds at once).
+ */
+export function mixed(seed, pct) {
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const r = rng(seed + attempt * 104729);
+    const types = 5 + randInt(r, 3);
+    const p = { K: 4, types, filled: types, empty: 1 + randInt(r, 2), tags: 0, locks: 0, cubbies: [], belt: 0, hidden: 'none' };
+    const mechs = ['tag', 'hidden', 'lock', 'belt', 'cubby'];
+    const picks = new Set([mechs[randInt(r, 5)], mechs[randInt(r, 5)]]);
+    if (picks.has('tag')) p.tags = 1;
+    if (picks.has('hidden')) p.hidden = r() < 0.5 ? 'some' : 'all';
+    if (picks.has('lock')) p.locks = 1;
+    if (picks.has('belt')) {
+      p.belt = 4 + randInt(r, 4);
+      p.filled = types - 1;
+    }
+    if (picks.has('cubby')) p.cubbies = r() < 0.5 ? [2] : [1, 1];
+    const lv = pickLevel(p, { baseSeed: seed + attempt, tries: 6, pct, exact: false, minOpt: 10, slack: 0.5 });
+    if (lv) {
+      const { solution, _groups, ...clean } = lv;
+      return clean;
+    }
+  }
+  throw new Error('no solvable mixed level'); // never seen in tests (test/levels.test.mjs)
+}

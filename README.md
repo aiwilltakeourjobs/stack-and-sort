@@ -1,3 +1,9 @@
+# Stack & Sort
+
+A CrazyGames HTML5 game (phaser), started from crazygames-template. The template notes below still apply; the parts about starters/ and `new-game` were for setup only.
+
+---
+
 # crazygames-template
 
 Starters for small HTML5 games on [CrazyGames](https://www.crazygames.com). All three share one CrazyGames layer:

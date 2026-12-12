@@ -1,0 +1,234 @@
+// Unit tests for the puzzle logic: rules, the A* solver, the generator and every level.
+// Run: npm test
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { applyMove, cloneStacks, isSolved, isStuck, legalMoves, moveCount, revealTops, topRun } from '../src/logic/rules.js';
+import { solve, quickSolve, heuristic } from '../src/logic/solver.js';
+import { deal, limitsFor, starsFor, hideItems } from '../src/logic/generator.js';
+import { getLevel, getDaily, MAIN_LEVELS } from '../src/logic/levels.js';
+import LEVELS from '../src/logic/levels-data.js';
+import { rng, shuffle } from '../src/logic/rng.js';
+
+const shelf = (cap = 4) => ({ kind: 'shelf', cap });
+const puzzle = (specs, stacks, K = 4) => ({ K, types: 9, specs, stacks, hidden: null });
+
+function replay(p, moves) {
+  const s = cloneStacks(p.stacks);
+  for (const [i, j] of moves) assert.ok(applyMove(p, s, i, j) > 0, `illegal move ${i}->${j}`);
+  return s;
+}
+
+// ---------------------------------------------------------------- rules
+test('a move carries the whole top run, as much as fits', () => {
+  const p = puzzle([shelf(), shelf(), shelf()], [[1, 0, 0, 0], [0], []]);
+  assert.equal(topRun(p.stacks[0]), 3);
+  assert.equal(moveCount(p, p.stacks, 0, 1), 3);
+  assert.equal(moveCount(p, p.stacks, 0, 2), 3);
+  const s = cloneStacks(p.stacks);
+  applyMove(p, s, 0, 1);
+  assert.deepEqual(s, [[1], [0, 0, 0, 0], []]);
+});
+
+test('items only go on a matching top or an empty spot', () => {
+  const p = puzzle([shelf(), shelf()], [[1, 2], [3]]);
+  assert.equal(moveCount(p, p.stacks, 0, 1), 0);
+  assert.equal(applyMove(p, cloneStacks(p.stacks), 0, 1), 0);
+});
+
+test('a finished stack is frozen; the puzzle is solved when every item is in one', () => {
+  const p = puzzle([shelf(), shelf(), shelf()], [[0, 0, 0, 0], [1, 1, 1], [1]]);
+  assert.equal(moveCount(p, p.stacks, 0, 2), 0, 'cannot take from a finished stack');
+  assert.equal(isSolved(p, p.stacks), false);
+  const s = cloneStacks(p.stacks);
+  applyMove(p, s, 2, 1);
+  assert.ok(isSolved(p, s));
+});
+
+test('labelled shelf takes only its type', () => {
+  const p = puzzle([shelf(), { kind: 'tag', cap: 4, tag: 2 }], [[1, 2], []]);
+  assert.equal(moveCount(p, p.stacks, 0, 1), 1);
+  const q = puzzle([shelf(), { kind: 'tag', cap: 4, tag: 2 }], [[2, 1], []]);
+  assert.equal(moveCount(q, q.stacks, 0, 1), 0);
+});
+
+test('padlocked shelf opens once its key type is finished', () => {
+  const specs = [shelf(), shelf(), { kind: 'lock', cap: 4, key: 0 }];
+  const p = puzzle(specs, [[0, 0, 0, 1], [0], []]);
+  assert.equal(moveCount(p, p.stacks, 0, 2), 0, 'locked');
+  const s = cloneStacks(p.stacks);
+  applyMove(p, s, 1, 0); // nothing: 1 is on top of stack 0
+  assert.deepEqual(s, p.stacks);
+  const q = puzzle(specs, [[0, 0, 0], [0, 1], []]);
+  const t = cloneStacks(q.stacks);
+  assert.equal(moveCount(q, t, 1, 2), 0);
+  applyMove(q, t, 1, 0); // no: 1 on top of stack 1, stack 0 top is 0
+  assert.equal(moveCount(q, t, 1, 2), 0);
+  const r = puzzle(specs, [[0, 0, 0], [1, 0], []]);
+  const u = cloneStacks(r.stacks);
+  applyMove(r, u, 1, 0); // finishes the 0 stack -> lock opens
+  assert.equal(moveCount(r, u, 1, 2), 1);
+});
+
+test('conveyor: items come off, nothing goes on', () => {
+  const p = puzzle([shelf(), { kind: 'belt', cap: 3 }], [[], [2, 1, 1]]);
+  assert.equal(moveCount(p, p.stacks, 1, 0), 2);
+  const q = puzzle([shelf(), { kind: 'belt', cap: 3 }], [[1], [2]]);
+  assert.equal(moveCount(q, q.stacks, 0, 1), 0);
+});
+
+test('cubby holds 1-2 items and never counts as a finished stack', () => {
+  const p = puzzle([shelf(2), { kind: 'cubby', cap: 2 }], [[1, 1], []], 2);
+  assert.equal(moveCount(p, p.stacks, 0, 1), 0, 'the shelf is finished (K = 2)');
+  const q = puzzle([shelf(), { kind: 'cubby', cap: 1 }], [[1, 1, 1], []]);
+  assert.equal(moveCount(q, q.stacks, 0, 1), 1);
+  const r = puzzle([shelf(), { kind: 'cubby', cap: 1 }], [[], [1]], 1);
+  assert.equal(isSolved(r, r.stacks), false);
+});
+
+test('stuck = not solved and no legal move', () => {
+  const p = puzzle([shelf(2), shelf(2)], [[0, 1], [1, 0]], 2);
+  assert.ok(isStuck(p, p.stacks));
+});
+
+test('mystery items reveal when they reach the top, and stay revealed', () => {
+  const stacks = [[1, 2, 3], []];
+  let hidden = [[true, true, false], []];
+  const p = puzzle([shelf(), shelf()], stacks);
+  applyMove(p, stacks, 0, 1);
+  hidden = revealTops(stacks, hidden);
+  assert.deepEqual(hidden, [[true, false], [false]]);
+});
+
+test('an item is never hidden under an item of its own type', () => {
+  for (const lv of LEVELS.filter((l) => l.hidden)) {
+    lv.hidden.forEach((h, i) =>
+      h.forEach((on, k) => {
+        if (on) assert.notEqual(lv.stacks[i][k], lv.stacks[i][k + 1], `level ${lv.n} spot ${i} item ${k}`);
+      }),
+    );
+  }
+  const p = deal({ types: 5, K: 4, filled: 5, empty: 2, hidden: 'all' }, 7);
+  assert.deepEqual(hideItems(p, 'all'), p.hidden);
+});
+
+// ---------------------------------------------------------------- solver
+test('A* is optimal: same length as uniform-cost search on 120 random deals', () => {
+  let solvable = 0;
+  for (const [n, K, S] of [[3, 3, 4], [4, 4, 5], [4, 4, 6], [5, 4, 6], [5, 4, 7]]) {
+    for (let seed = 1; seed <= 24; seed++) {
+      const r = rng(seed * 7919 + n * 31 + K);
+      const pool = [];
+      for (let t = 0; t < n; t++) for (let k = 0; k < K; k++) pool.push(t);
+      shuffle(r, pool);
+      const stacks = Array.from({ length: S }, () => []);
+      pool.forEach((t, i) => {
+        let s = i % (S - 1);
+        while (stacks[s].length >= K) s = (s + 1) % S;
+        stacks[s].push(t);
+      });
+      const p = puzzle(stacks.map(() => shelf(K)), stacks, K);
+      const a = solve(p, stacks, { maxNodes: 3e6 });
+      const b = solve(p, stacks, { weight: 0, maxNodes: 3e6 });
+      assert.equal(a.solved, b.solved);
+      assert.equal(a.moves.length, b.moves.length);
+      if (a.solved) {
+        solvable++;
+        assert.ok(isSolved(p, replay(p, a.moves)));
+        assert.ok(heuristic(p, stacks) <= a.moves.length, 'heuristic never overestimates');
+      }
+    }
+  }
+  assert.ok(solvable > 60);
+});
+
+test('the solver reports a dead position as unsolvable', () => {
+  const p = puzzle([shelf(2), shelf(2)], [[0, 1], [1, 0]], 2);
+  const r = solve(p);
+  assert.equal(r.solved, false);
+  assert.equal(r.gaveUp, undefined);
+});
+
+// ---------------------------------------------------------------- levels
+test('there are 60 main levels, numbered 1-60, in 6 chapters', () => {
+  assert.equal(MAIN_LEVELS, 60);
+  LEVELS.forEach((lv, i) => {
+    assert.equal(lv.n, i + 1);
+    assert.equal(lv.ch, Math.floor(i / 10) + 1);
+  });
+});
+
+test('every main level is solvable in exactly its stated fewest moves', () => {
+  for (const lv of LEVELS) {
+    assert.equal(isSolved(lv, lv.stacks), false, `level ${lv.n} starts solved`);
+    const r = solve(lv, lv.stacks, { maxNodes: 2e6 });
+    assert.ok(r.solved, `level ${lv.n} unsolvable`);
+    assert.equal(r.moves.length, lv.opt, `level ${lv.n} fewest moves`);
+    assert.ok(isSolved(lv, replay(lv, r.moves)), `level ${lv.n} replay`);
+  }
+});
+
+test('move limits and stars are whole numbers in order: fewest <= 3★ < 2★ < limit', () => {
+  for (const lv of LEVELS) {
+    for (const k of ['opt', 'par3', 'par2', 'limit']) assert.ok(Number.isInteger(lv[k]), `${lv.n} ${k}`);
+    assert.ok(lv.opt <= lv.par3 && lv.par3 < lv.par2 && lv.par2 < lv.limit, `level ${lv.n}`);
+    assert.equal(starsFor(lv, lv.opt), 3);
+    assert.equal(starsFor(lv, lv.limit), 1);
+    assert.equal(starsFor(lv, lv.limit + 1), 0);
+  }
+});
+
+test('items per type match the stack size, and every spot fits its items', () => {
+  for (const lv of LEVELS) {
+    const count = new Map();
+    lv.stacks.forEach((s, i) => {
+      assert.ok(s.length <= lv.specs[i].cap, `level ${lv.n} spot ${i} overfull`);
+      for (const t of s) count.set(t, (count.get(t) || 0) + 1);
+    });
+    assert.equal(count.size, lv.types);
+    for (const c of count.values()) assert.equal(c, lv.K);
+  }
+});
+
+test('the first minute is easy: level 1 is 3 moves, levels 1-3 rarely trap anyone', () => {
+  assert.equal(LEVELS[0].opt, 3);
+  for (const lv of LEVELS.slice(0, 3)) assert.ok(lv.trap <= 0.3, `level ${lv.n} trap ${lv.trap}`);
+  // and the challenge arrives early: something in levels 4-10 traps most casual playthroughs
+  assert.ok(LEVELS.slice(3, 10).some((lv) => lv.trap >= 0.5));
+});
+
+test('each chapter introduces its mechanic in its first level', () => {
+  const has = { 2: (l) => l.specs.some((s) => s.kind === 'tag'), 3: (l) => !!l.hidden, 4: (l) => l.specs.some((s) => s.kind === 'lock'), 5: (l) => l.specs.some((s) => s.kind === 'belt'), 6: (l) => l.specs.some((s) => s.kind === 'cubby') };
+  for (const [ch, fn] of Object.entries(has)) assert.ok(fn(LEVELS[(ch - 1) * 10]), `chapter ${ch}`);
+  assert.ok(LEVELS.slice(0, 10).every((l) => l.specs.every((s) => s.kind === 'shelf') && !l.hidden));
+});
+
+test('the daily puzzle is the same for everyone, solvable and quick to make (400 days)', () => {
+  let worst = 0;
+  for (let d = 0; d < 400; d++) {
+    const key = new Date(Date.UTC(2026, 11, 1) + d * 864e5).toISOString().slice(0, 10);
+    const t = performance.now();
+    const lv = getDaily(key);
+    worst = Math.max(worst, performance.now() - t);
+    const r = quickSolve(lv);
+    assert.ok(r.solved, `daily ${key}`);
+    assert.ok(r.moves.length <= lv.par3, `daily ${key}: par reachable`);
+    assert.ok(lv.opt <= lv.par3 && lv.par3 < lv.par2 && lv.par2 < lv.limit);
+  }
+  assert.ok(worst < 1500, `slowest daily took ${worst} ms`);
+});
+
+test('bonus levels 61-120 are solvable and stable', () => {
+  for (let n = 61; n <= 120; n++) {
+    const lv = getLevel(n);
+    assert.ok(quickSolve(lv).solved, `bonus ${n}`);
+    assert.equal(getLevel(n), lv);
+  }
+});
+
+test('stars: limits get tighter but never below 3 spare moves', () => {
+  const a = limitsFor(10, { slack: 1 });
+  const b = limitsFor(10, { slack: 0.3 });
+  assert.ok(a.limit > b.limit);
+  assert.ok(b.limit >= 13);
+  assert.ok(limitsFor(10, { slack: 0.3, hidden: true }).limit > b.limit, 'more room when items are wrapped');
+});
