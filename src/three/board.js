@@ -61,7 +61,7 @@ export function createBoard(world) {
     for (const im of [slabIM, wrapIM, stringIM, qIM, ...emblemIMs]) if (im) root.remove(im);
     emblemIMs.length = 0;
     mats.item?.dispose();
-    mats.item = itemMaterial(theme);
+    mats.item = itemMaterial(theme, theme.finish === 'gloss' ? world.envMap() : null);
     slabIM = new THREE.InstancedMesh(G.slab, mats.item, MAX);
     slabIM.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 3), 3);
     wrapIM = new THREE.InstancedMesh(G.wrap, mats.wrap, MAX);
@@ -90,6 +90,14 @@ export function createBoard(world) {
     mats.wood.color.setHex(t.wood);
     mats.woodDark.color.setHex(t.woodDark);
     mats.back.color.setHex(t.back);
+    // glaze: the shelf itself is lacquered too, with a faint reflection
+    const gloss = t.finish === 'gloss';
+    for (const m of [mats.wood, mats.woodDark]) {
+      m.roughness = gloss ? 0.32 : 0.85;
+      m.envMap = gloss ? world.envMap() : null;
+      m.envMapIntensity = 0.45;
+      m.needsUpdate = true;
+    }
     mats.emblem.color.setHex(opts.contrast ? 0xffffff : t.emblem);
     mats.emblem.emissive.setHex(opts.contrast ? 0xffffff : t.glow ? t.emblem : 0x000000);
     mats.emblem.emissiveIntensity = opts.contrast ? 0.55 : t.glow;
@@ -115,32 +123,32 @@ export function createBoard(world) {
     const beltN = beltIdx >= 0 ? lv.stacks[beltIdx].length : 0;
     const beltMin = beltIdx >= 0 ? IW * 1.6 + Math.max(0, beltN - 1) * BELT_GAP : 0;
     let best = null;
-    for (let c = 1; c <= N; c++) {
-      const rows = Math.ceil(N / c);
-      if (c > 1 && Math.ceil(N / (c - 1)) === rows) continue;
+    for (let rows = 1; rows <= N; rows++) {
+      const c = Math.ceil(N / rows);
+      if (rows > 1 && Math.ceil(N / (rows - 1)) === c) continue; // no narrower than with fewer rows
+      // balanced rows (7 in three rows is 3 + 2 + 2, never 3 + 3 + 1)
+      const counts = Array.from({ length: rows }, (_, r) => Math.floor(N / rows) + (r < N % rows ? 1 : 0));
       const gw = Math.max(c * CW, beltMin) + 0.3, gh = rows * CH + beltH + 0.2;
       let scale = Math.min(aspect / gw, 1 / gh); // relative px per unit
-      if (rows > 1 && N - (rows - 1) * c === 1) scale *= 0.85; // a lone cell on the last row looks broken
-      if (!best || scale > best.scale * 1.001) best = { c, rows, gw, gh, scale };
+      if (rows > 1 && Math.min(...counts) === 1) scale *= 0.7; // a lone cell on a row looks broken
+      if (rows === 1 && N > 5) scale *= 0.75; // a long one-row shelf reads as a skirting board
+      if (!best || scale > best.scale * 1.001) best = { c, rows, counts, gw, gh, scale };
     }
-    const { c, rows } = best;
+    const { c, rows, counts } = best;
     const g = { CH, cols: c, rows, spots: [], belt: null };
     const gridH = rows * CH;
     // rows from the top down; y = 0 is the floor-level plank of the bottom row
     const yBase = beltH;
-    spots.forEach((i, k) => {
-      const row = Math.floor(k / c);
-      const inRow = Math.min(c, N - row * c);
-      const col = k % c;
-      const x = (col - (inRow - 1) / 2) * CW;
-      const y0 = yBase + (rows - 1 - row) * CH; // bottom of the cell
-      g.spots[i] = { i, row, x, y0, base: y0 + PLANK, cap: specs[i].cap, kind: specs[i].kind };
+    let k = 0;
+    counts.forEach((inRow, row) => {
+      for (let col = 0; col < inRow; col++, k++) {
+        const i = spots[k];
+        const x = (col - (inRow - 1) / 2) * CW;
+        const y0 = yBase + (rows - 1 - row) * CH; // bottom of the cell
+        g.spots[i] = { i, row, x, y0, base: y0 + PLANK, cap: specs[i].cap, kind: specs[i].kind };
+      }
     });
-    g.rowsInfo = [];
-    for (let r = 0; r < rows; r++) {
-      const inRow = Math.min(c, N - r * c);
-      g.rowsInfo.push({ y0: yBase + (rows - 1 - r) * CH, w: inRow * CW });
-    }
+    g.rowsInfo = counts.map((inRow, r) => ({ y0: yBase + (rows - 1 - r) * CH, w: inRow * CW }));
     if (beltIdx >= 0) {
       const w = Math.max(c * CW, beltMin);
       g.belt = { i: beltIdx, x0: -w / 2, w, y: 0.42 };
@@ -209,13 +217,14 @@ export function createBoard(world) {
     add(dark, mats.woodDark);
     add(back, mats.back);
     add(lip, mats.lip);
-    // capacity ghosts: faint slots so you can see how many fit
-    const ghost = new THREE.MeshStandardMaterial({ color: theme.back, roughness: 1, transparent: true, opacity: 0.5 });
-    ghost.color.offsetHSL(0, 0, 0.06);
+    // capacity ghosts: a recessed slot on the back panel for every place in a bay, so you can
+    // see at a glance how many more fit (labelled bays show their kind's emblem instead)
+    const darkBack = new THREE.Color(mats.back.color).getHSL({}).l < 0.3;
+    const ghost = new THREE.MeshStandardMaterial({ color: mats.back.color.clone().offsetHSL(0, 0, darkBack ? 0.09 : -0.09), roughness: 1 });
     const ghostGeo = [];
     for (const s of geo.spots) {
-      if (!s || s.belt) continue;
-      for (let k = 0; k < s.cap; k++) box(ghostGeo, IW * 0.9, IH * 0.78, 0.01, s.x, s.base + (k + 0.5) * IH, -DEPTH / 2 + 0.06);
+      if (!s || s.belt || level.specs[s.i].kind === 'tag') continue;
+      for (let k = 0; k < s.cap; k++) box(ghostGeo, IW * 0.86, IH * 0.74, 0.012, s.x, s.base + (k + 0.5) * IH, -DEPTH / 2 + 0.062);
     }
     if (ghostGeo.length) {
       const gm = new THREE.Mesh(mergeGeometries(ghostGeo), ghost);
@@ -227,23 +236,36 @@ export function createBoard(world) {
       if (!s || s.belt) continue;
       const spec = level.specs[s.i];
       if (spec.kind === 'tag') {
-        // the label: a paper strip on the cell's top plank (never over the pieces), a tinted back
-        // panel and a big faint emblem, all in the label's kind
+        // the label hangs INSIDE its own bay (on the back panel, under the bay's top plank, so it
+        // can't be read as the next row's), the back is tinted in its kind, every slot shows a
+        // ghost of the emblem that must finish there, and the plank's front edge is coloured too
         const col = colorOf(spec.tag);
-        const top = s.y0 + geo.CH - PLANK * 0.35;
-        const plate = new THREE.Mesh(new RoundedBoxGeometry(CW * 0.62, 0.2, 0.035, 2, 0.025), mats.label);
-        plate.position.set(s.x, top - 0.02, DEPTH / 2 + 0.02);
+        // a paper tag hanging at the front right corner of the bay, just under its own top plank
+        const ly = s.y0 + geo.CH - PLANK * 0.7 - 0.13;
+        const lx = s.x + CW * 0.24;
+        const plate = new THREE.Mesh(new RoundedBoxGeometry(0.46, 0.22, 0.03, 2, 0.03), mats.label);
+        plate.position.set(lx, ly, DEPTH / 2 - 0.03);
+        plate.rotation.z = -0.06;
         const em = new THREE.Mesh(G.labelEmblems[spec.tag], new THREE.MeshStandardMaterial({ color: col, roughness: 0.6 }));
-        em.position.set(s.x, top - 0.02, DEPTH / 2 + 0.04);
-        em.scale.setScalar(0.85);
+        em.position.set(lx, ly, DEPTH / 2 - 0.01);
+        em.rotation.z = -0.06;
+        em.scale.setScalar(0.9);
         em.userData.shared = true;
-        const tint = new THREE.Mesh(new THREE.PlaneGeometry(CW - 0.08, geo.CH - PLANK * 1.4), new THREE.MeshStandardMaterial({ color: col, roughness: 1, transparent: true, opacity: 0.22 }));
+        const string = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.06, 0.01), mats.ink);
+        string.position.set(lx, ly + 0.13, DEPTH / 2 - 0.03);
+        const tint = new THREE.Mesh(new THREE.PlaneGeometry(CW - 0.08, geo.CH - PLANK * 1.4), new THREE.MeshStandardMaterial({ color: col, roughness: 1, transparent: true, opacity: 0.26 }));
         tint.position.set(s.x, s.y0 + geo.CH / 2, -DEPTH / 2 + 0.06);
-        const mark = new THREE.Mesh(emblemGeometry(KINDS[spec.tag].name, 0.62, 0.02), new THREE.MeshStandardMaterial({ color: col, roughness: 1, transparent: true, opacity: 0.35 }));
-        mark.position.set(s.x, s.base + (spec.cap * IH) / 2, -DEPTH / 2 + 0.07);
-        const strip = new THREE.Mesh(new THREE.BoxGeometry(CW - 0.06, 0.05, 0.02), new THREE.MeshStandardMaterial({ color: col, roughness: 0.7 }));
+        const gm = new THREE.MeshStandardMaterial({ color: col, roughness: 1, transparent: true, opacity: 0.42 });
+        const gg = emblemGeometry(KINDS[spec.tag].name, 0.24, 0.01);
+        for (let k = 0; k < spec.cap; k++) {
+          const g1 = new THREE.Mesh(gg, gm);
+          g1.position.set(s.x, s.base + (k + 0.5) * IH, -DEPTH / 2 + 0.07);
+          g1.userData.shared = k > 0; // one geometry for all the slots: dispose it once
+          shelf.add(g1);
+        }
+        const strip = new THREE.Mesh(new THREE.BoxGeometry(CW - 0.06, 0.06, 0.02), new THREE.MeshStandardMaterial({ color: col, roughness: 0.7 }));
         strip.position.set(s.x, s.y0 + PLANK * 0.5, DEPTH / 2 + 0.01);
-        shelf.add(plate, em, tint, mark, strip);
+        shelf.add(plate, em, string, tint, strip);
       }
       if (spec.kind === 'lock' && !done.has(spec.key)) {
         const lock = padlock(spec.key);
@@ -359,6 +381,8 @@ export function createBoard(world) {
   }
 
   // ---------------------------------------------------------------- ribbons (finished stacks)
+  const lockBodyGeo = new RoundedBoxGeometry(0.16, 0.13, 0.06, 2, 0.02);
+  const lockShackleGeo = new THREE.TorusGeometry(0.045, 0.014, 6, 14, Math.PI);
   /** A gold ribbon round a finished stack: a band down the front and a bow on top. */
   function ribbonFor(i) {
     const s = geo.spots[i];
@@ -395,16 +419,26 @@ export function createBoard(world) {
     tR.rotation.z = -0.4;
     bow.add(L, R, knot, tL, tR);
     bow.position.set(s.x - 0.3, s.base + h + 0.06, ID / 2 + 0.03);
+    // a little brass padlock on the band: a finished stack is locked in place
+    const lock = new THREE.Group();
+    const body = new THREE.Mesh(lockBodyGeo, mats.brass);
+    const shackle = new THREE.Mesh(lockShackleGeo, mats.steel);
+    shackle.position.y = 0.055;
+    lock.add(body, shackle);
+    lock.position.set(0, h * 0.55, ID / 2 + 0.04);
+    lock.userData.shared = true;
+    body.userData.shared = shackle.userData.shared = true;
+    band.add(lock);
     for (const o of [front, topB, L, R, knot]) o.castShadow = true;
     g.add(band, bow);
     g.userData = { band, bow, i };
     return g;
   }
   function buildRibbons() {
-    ribbons.traverse((o) => o.geometry && o.geometry.dispose());
+    ribbons.traverse((o) => o.geometry && !o.userData.shared && o.geometry.dispose());
     ribbons.clear();
     items.forEach((list, i) => {
-      if (isCompleteStack(level.specs[i], list.map((it) => it.kind), level.K)) ribbons.add(ribbonFor(i));
+      if (isCompleteStack(level.specs[i], list.map((it) => it.kind), level.K, level)) ribbons.add(ribbonFor(i));
     });
   }
 

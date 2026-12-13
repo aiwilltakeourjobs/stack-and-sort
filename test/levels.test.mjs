@@ -4,8 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { applyMove, cloneStacks, isSolved, isStuck, legalMoves, moveCount, revealTops, topRun } from '../src/logic/rules.js';
 import { solve, quickSolve, heuristic } from '../src/logic/solver.js';
-import { deal, limitsFor, starsFor, hideItems } from '../src/logic/generator.js';
-import { getLevel, getDaily, MAIN_LEVELS, mechanicsOf } from '../src/logic/levels.js';
+import { deal, limitsFor, starsFor, hideItems, solvable, stuckScore } from '../src/logic/generator.js';
+import { getLevel, getDaily, MAIN_LEVELS, mechanicsOf, permuteKinds, randomPerm } from '../src/logic/levels.js';
 import { CHAPTERS, PLAN, chapterOf } from '../src/logic/plan.js';
 import LEVELS from '../src/logic/levels-data.js';
 import { rng, shuffle } from '../src/logic/rng.js';
@@ -50,6 +50,42 @@ test('labelled shelf takes only its type', () => {
   assert.equal(moveCount(p, p.stacks, 0, 1), 1);
   const q = puzzle([shelf(), { kind: 'tag', cap: 4, tag: 2 }], [[2, 1], []]);
   assert.equal(moveCount(q, q.stacks, 0, 1), 0);
+});
+
+test('a label is a goal: its kind only finishes (and the puzzle only ends) on its label', () => {
+  const tag = { kind: 'tag', cap: 4, tag: 1 };
+  const p = puzzle([shelf(), shelf(), tag], [[0, 0, 0, 0], [1, 1, 1, 1], []]);
+  assert.equal(isSolved(p, p.stacks), false, 'hearts on a plain shelf are not finished');
+  assert.equal(moveCount(p, p.stacks, 1, 2), 4, 'so the full run can still move to its label');
+  assert.equal(moveCount(p, p.stacks, 0, 1), 0, 'other finished stacks stay locked');
+  const s = cloneStacks(p.stacks);
+  applyMove(p, s, 1, 2);
+  assert.ok(isSolved(p, s));
+});
+
+test('the stuck check: proven dead positions say so, every level start is alive', () => {
+  // one free spot short: 0s and 1s are interleaved with nowhere to park
+  const dead = puzzle([shelf(2), shelf(2)], [[0, 1], [1, 0]], 2);
+  assert.equal(solvable(dead, dead.stacks), false);
+  for (const lv of LEVELS) assert.equal(solvable(lv, lv.stacks), true, `level ${lv.n}`);
+});
+
+test('the careful-player stuck score is 0 for a giveaway and higher for a trap', () => {
+  const easy = puzzle([shelf(), shelf(), shelf()], [[0, 0, 0, 1], [1, 1, 1, 0], []]);
+  assert.equal(stuckScore(easy, { playouts: 10, opt: 3 }), 0);
+  const lv = LEVELS.find((l) => l.n === 14);
+  assert.ok(stuckScore(lv, { playouts: 30, opt: lv.opt }) > 0.5);
+});
+
+test('shuffling the kinds of a wrapped level keeps it the same puzzle', () => {
+  const lv = LEVELS.find((l) => l.hidden && l.specs.some((s) => s.kind === 'tag'));
+  const perm = randomPerm(lv.types, rng(5));
+  const q = permuteKinds(lv, perm);
+  assert.notEqual(q, lv);
+  assert.equal(solve(q, q.stacks, { maxNodes: 2e6 }).moves.length, lv.opt);
+  const t = lv.specs.findIndex((s) => s.kind === 'tag');
+  assert.equal(q.specs[t].tag, perm[lv.specs[t].tag]);
+  assert.equal(permuteKinds(lv, null), lv);
 });
 
 test('padlocked shelf opens once its key type is finished', () => {
@@ -218,11 +254,30 @@ test('items per type match the stack size, and every spot fits its items', () =>
   }
 });
 
-test('the first minute is easy: level 1 is 3 moves, levels 1-3 rarely trap anyone', () => {
+test('the first minute is easy: level 1 is 3 moves, levels 1-3 have almost nothing to get wrong', () => {
   assert.equal(LEVELS[0].opt, 3);
-  for (const lv of LEVELS.slice(0, 3)) assert.ok(lv.trap <= 0.3, `level ${lv.n} trap ${lv.trap}`);
-  // and the challenge arrives early: something in levels 4-10 traps most casual playthroughs
-  assert.ok(LEVELS.slice(3, 10).some((lv) => lv.trap >= 0.5));
+  for (const lv of LEVELS.slice(0, 3)) assert.ok(lv.stuck <= 0.4, `level ${lv.n} stuck ${lv.stuck}`);
+});
+
+test('a smooth curve: no walls, no giveaways, short early chapters', () => {
+  for (const lv of LEVELS) {
+    const target = PLAN[lv.n - 1]?.stuck ?? 0;
+    assert.ok(Math.abs(lv.stuck - target) <= 0.45, `level ${lv.n}: stuck ${lv.stuck}, target ${target}`);
+    if (lv.n <= 30) assert.ok(lv.stuck <= 2 && lv.opt <= 18, `level ${lv.n} too hard for its chapter (${lv.stuck}, ${lv.opt} moves)`);
+  }
+  // inside a chapter no level is much harder than the one before it
+  for (let n = 2; n <= LEVELS.length; n++) {
+    if (chapterOf(n).from === n) continue;
+    assert.ok(LEVELS[n - 1].stuck - LEVELS[n - 2].stuck <= 0.8, `jump at level ${n}`);
+  }
+});
+
+test('3 stars is exactly the fewest moves (wraps get a little room); 2 stars is generous', () => {
+  for (const lv of LEVELS) {
+    if (lv.hidden) assert.ok(lv.par3 > lv.opt, `level ${lv.n}`);
+    else assert.equal(lv.par3, lv.opt, `level ${lv.n}`);
+    assert.ok(lv.par2 - lv.par3 >= Math.min(2, lv.limit - lv.par3 - 1), `level ${lv.n} 2-star band`);
+  }
 });
 
 test('each chapter introduces its mechanic in its first level, and nothing appears before its chapter', () => {

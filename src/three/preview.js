@@ -30,7 +30,7 @@ export function themePreview(world, theme, w = 220, h = 120) {
   add(new THREE.BoxGeometry(0.07, 1.7, 0.92), mat(theme.woodDark), 0, 0.85, 0);
   add(new THREE.BoxGeometry(0.07, 1.7, 0.92), mat(theme.woodDark), -1.45, 0.85, 0);
   add(new THREE.BoxGeometry(0.07, 1.7, 0.92), mat(theme.woodDark), 1.45, 0.85, 0);
-  const item = itemMaterial(theme);
+  const item = itemMaterial(theme, theme.finish === 'gloss' ? world.envMap() : null);
   const em = new THREE.MeshStandardMaterial({ color: theme.emblem, roughness: 0.8, emissive: theme.glow ? theme.emblem : 0x000000, emissiveIntensity: theme.glow || 0 });
   disposable.push(item, em);
   const stacks = [[0, 4, 4], [2, 3, 1]];

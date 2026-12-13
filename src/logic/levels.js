@@ -23,6 +23,28 @@ export function todayKey(d = new Date()) {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
+/** A random order of the kinds 0..n-1 (for a wrapped level's new attempt). */
+export function randomPerm(n, rand = Math.random) {
+  const p = [...Array(n).keys()];
+  for (let i = n - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [p[i], p[j]] = [p[j], p[i]];
+  }
+  return p;
+}
+
+/** The same level with its kinds renamed by perm (kind t becomes perm[t]); null = unchanged.
+ *  Layout, wraps, labels/locks (renamed too) and the fewest moves are all the same. */
+export function permuteKinds(lv, perm) {
+  if (!perm) return lv;
+  const { _groups, _tagged, ...rest } = lv;
+  return {
+    ...rest,
+    stacks: lv.stacks.map((s) => s.map((t) => perm[t])),
+    specs: lv.specs.map((sp) => ({ ...sp, ...(sp.tag !== undefined ? { tag: perm[sp.tag] } : {}), ...(sp.key !== undefined ? { key: perm[sp.key] } : {}) })),
+  };
+}
+
 /** The mechanics a puzzle uses: 'tag', 'hidden', 'lock', 'belt', 'cubby'. */
 export function mechanicsOf(lv) {
   const out = new Set();

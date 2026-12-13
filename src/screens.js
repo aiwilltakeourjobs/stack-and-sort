@@ -4,7 +4,7 @@ import { getSave, persist } from './save.js';
 import { nextLevel, totalStars, starsOf, liveStreak, isOpen, levelsDone } from './save-schema.js';
 import { todayKey, MAIN_LEVELS, getLevel } from './logic/levels.js';
 import { CHAPTERS } from './logic/plan.js';
-import { THEMES, themeById, KIND_CSS, KINDS } from './three/kit.js';
+import { THEMES, themeById, KIND_CSS, KINDS, emblemSVG } from './three/kit.js';
 import { themePreview } from './three/preview.js';
 import { icon, star, stars as starsHtml } from './icons.js';
 import { isMuted, isSiteMuted, musicOn, toggleMusic, toggleSound, sfx } from './audio.js';
@@ -208,11 +208,11 @@ export function createScreens(app) {
       const list = data.chapters || [data.chapter];
       if (data.daily) {
         parts.push(el('p', 'kicker', "New in today's puzzle"), el('h2', '', list.map((c) => c.name).join(' & ')));
-        for (const c of list) parts.push(el('div', 'demo', introDemo(c.mechanic)), el('p', '', c.intro));
+        for (const c of list) parts.push(el('div', 'demo', introDemo(c.mechanic, data.lv)), el('p', '', c.intro));
       } else {
         const ch = list[0];
         parts.push(el('p', 'kicker', `Chapter ${ch.id} · new`), el('h2', '', ch.name), el('p', '', ch.intro));
-        parts.push(el('div', 'demo', introDemo(ch.mechanic)));
+        parts.push(el('div', 'demo', introDemo(ch.mechanic, data.lv)));
       }
       parts.push(btn('Got it', 'gold big', 'check', () => close()));
     } else if (kind === 'ad') {
@@ -229,13 +229,25 @@ export function createScreens(app) {
     setTimeout(() => sheet.querySelector('button')?.focus({ preventScroll: true }), 30);
   }
 
-  function introDemo(mech) {
-    const chip = (k, txt = '') => `<span class="chip" style="background:${KIND_CSS[k]}">${txt}</span>`;
-    if (mech === 'tag') return `${chip(3, KINDS[3].name)}`;
-    if (mech === 'hidden') return `<span class="chip" style="background:#c9a26b;color:#5a3f22">?</span>`;
-    if (mech === 'lock') return `${icon('lock')}${chip(5, KINDS[5].name)}`;
-    if (mech === 'belt') return `${icon('back')}${chip(1)}${chip(4)}${chip(2)}`;
-    if (mech === 'cubby') return `${chip(6)}`;
+  /** A small picture of the new rule, drawn with this level's own kinds (no words). */
+  function introDemo(mech, lv) {
+    const kinds = lv ? [...new Set(lv.stacks.flat())] : [0, 1, 2, 3];
+    const pick = (kind, key) => lv?.specs.find((s) => s.kind === kind)?.[key] ?? kinds[0];
+    const chip = (k, cls = '') => `<span class="chip ${cls}" style="background:${KIND_CSS[k]}">${emblemSVG(KINDS[k].name)}</span>`;
+    const arrow = `<span class="arr">${icon('next')}</span>`;
+    const col = (html, cls = '') => `<span class="col ${cls}">${html}</span>`;
+    if (mech === 'tag') {
+      // the label, then its bay filled with its own kind
+      const t = pick('tag', 'tag');
+      return `${col(`<span class="label" style="color:${KIND_CSS[t]}">${emblemSVG(KINDS[t].name)}</span>`)}${arrow}${col(chip(t).repeat(4), 'stack')}`;
+    }
+    if (mech === 'hidden') return `${col(`<span class="chip wrap">?</span>`)}${arrow}${col(chip(kinds[1] ?? 0))}`;
+    if (mech === 'lock') {
+      const k = pick('lock', 'key');
+      return `${col(chip(k).repeat(4), 'stack')}${arrow}<span class="lockpic" style="color:${KIND_CSS[k]}">${icon('lock')}</span>`;
+    }
+    if (mech === 'belt') return `${col(chip(kinds[0]))}<span class="arr back">${icon('back')}</span>${chip(kinds[1] ?? 1, 'small')}${chip(kinds[2] ?? 2, 'small')}${chip(kinds[3] ?? 3, 'small')}`;
+    if (mech === 'cubby') return `<span class="cubbypic">${chip(kinds[0])}</span>`;
     return '';
   }
 

@@ -1,12 +1,15 @@
 // The level plan: chapters, the new mechanic of each, and the parameters of every level.
-// tools/gen-levels.mjs turns this into levels.json. The game imports CHAPTERS for names.
+// tools/gen-levels.mjs turns this into levels-data.js. The game imports CHAPTERS for names.
 //
-// pct: difficulty percentile among the generated candidates (0 easiest .. 1 hardest).
-// Within a chapter it is a sawtooth: an easy level to meet the new mechanic, a hard one at
-// the 5th and the hardest at the 10th, so the challenge comes early but never in a wall.
+// Every level has a target `stuck` score (generator.js stuckScore: how many dead ends a careful
+// player meets on the way, on average) and a range for the fewest moves `opt`. The generator
+// deals many candidates and keeps the one nearest the target, so the curve climbs smoothly:
+// each chapter starts gently with its new mechanic and ends a notch harder than the last one
+// did, and the early chapters stay short (about 15 moves or fewer, a one-coffee game). The
+// really brutal deals are left to the optional bonus levels after 60.
 export const CHAPTERS = [
   { id: 1, from: 1, to: 6, name: 'Tidy Up', mechanic: null, intro: 'A piece goes onto the same kind or an empty spot. A full stack of one kind gets a ribbon.' },
-  { id: 2, from: 7, to: 14, name: 'Labels', mechanic: 'tag', intro: 'A labelled shelf only takes its own kind. If other pieces sit on it, clear them off first.' },
+  { id: 2, from: 7, to: 14, name: 'Labels', mechanic: 'tag', intro: 'A label is a goal: that kind must finish on its labelled shelf, and nothing else goes there.' },
   { id: 3, from: 15, to: 22, name: 'Mystery Wraps', mechanic: 'hidden', intro: 'Wrapped pieces show what they are when they reach the top.' },
   { id: 4, from: 23, to: 30, name: 'Padlocks', mechanic: 'lock', intro: 'A padlocked shelf opens when you finish a stack of the kind on its lock.' },
   { id: 5, from: 31, to: 38, name: 'Conveyor', mechanic: 'belt', intro: 'New pieces arrive on the belt. Take the front one off; nothing goes back on.' },
@@ -18,76 +21,77 @@ export const BONUS_CHAPTER = { id: 8, from: 61, to: Infinity, name: 'Bonus', mec
 // empty: free plain shelves. tags: labelled EMPTY shelves (they replace free shelves, so a
 // label never adds room). tagFilled: labels on shelves that start full of other pieces, which
 // must be cleared first. locks / cubbies / belt add spots.
-const L = (o) => ({ K: 4, empty: 0, tags: 0, tagFilled: 0, locks: 0, cubbies: [], belt: 0, hidden: 'none', ...o });
+// stuck: target stuck score. opt: [fewest, most] for the fewest-moves count.
+const L = (o) => ({ K: 4, empty: 2, tags: 0, tagFilled: 0, locks: 0, cubbies: [], belt: 0, hidden: 'none', ...o });
 
 export const PLAN = [
-  // 1 Tidy Up (1-6): L1 is hand-made (3 moves); the climb starts at once
+  // 1 Tidy Up (1-6): L1 is hand-made (3 moves)
   null,
-  L({ K: 3, types: 3, filled: 3, empty: 1, pct: 0.3 }),
-  L({ K: 3, types: 4, filled: 4, empty: 2, pct: 0.5 }),
-  L({ types: 4, filled: 4, empty: 1, pct: 0.4 }),
-  L({ types: 5, filled: 5, empty: 2, pct: 0.75 }),
-  L({ types: 5, filled: 5, empty: 1, pct: 0.9 }),
-  // 2 Labels (7-14): the first twist at level 7
-  L({ types: 4, filled: 4, empty: 1, tagFilled: 1, pct: 0.3 }),
-  L({ types: 5, filled: 5, empty: 2, tagFilled: 1, pct: 0.45 }),
-  L({ types: 5, filled: 5, empty: 2, tags: 1, pct: 0.55 }),
-  L({ types: 5, filled: 5, empty: 1, tagFilled: 1, pct: 0.65 }),
-  L({ types: 6, filled: 6, empty: 2, tagFilled: 2, pct: 0.55 }),
-  L({ types: 6, filled: 6, empty: 2, tags: 1, tagFilled: 1, pct: 0.7 }),
-  L({ types: 6, filled: 6, empty: 1, tagFilled: 1, pct: 0.75 }),
-  L({ types: 6, filled: 6, empty: 2, tagFilled: 2, pct: 0.95 }),
-  // 3 Mystery Wraps (15-22)
-  L({ types: 4, filled: 4, empty: 1, hidden: 'some', pct: 0.3 }),
-  L({ types: 5, filled: 5, empty: 1, hidden: 'some', pct: 0.45 }),
-  L({ types: 5, filled: 5, empty: 2, hidden: 'all', pct: 0.55 }),
-  L({ types: 5, filled: 5, empty: 2, tagFilled: 1, hidden: 'some', pct: 0.6 }),
-  L({ types: 6, filled: 6, empty: 2, hidden: 'all', pct: 0.6 }),
-  L({ types: 6, filled: 6, empty: 1, hidden: 'some', pct: 0.75 }),
-  L({ types: 6, filled: 6, empty: 2, tagFilled: 1, hidden: 'all', pct: 0.75 }),
-  L({ types: 7, filled: 7, empty: 2, hidden: 'all', pct: 0.95 }),
+  L({ K: 3, types: 3, filled: 3, empty: 1, stuck: 0.2, opt: [5, 8] }),
+  L({ K: 3, types: 4, filled: 4, stuck: 0.4, opt: [7, 10] }),
+  L({ types: 4, filled: 4, stuck: 0.6, opt: [8, 11] }),
+  L({ types: 5, filled: 5, stuck: 0.9, opt: [10, 13] }),
+  L({ types: 5, filled: 5, stuck: 1.2, opt: [11, 14] }),
+  // 2 Labels (7-14)
+  L({ types: 4, filled: 4, tagFilled: 1, stuck: 0.4, opt: [8, 12] }),
+  L({ types: 5, filled: 5, tags: 1, stuck: 0.6, opt: [10, 14] }),
+  L({ types: 5, filled: 5, tagFilled: 1, stuck: 0.8, opt: [10, 14] }),
+  L({ types: 5, filled: 5, tags: 1, tagFilled: 1, stuck: 1.0, opt: [11, 15] }),
+  L({ types: 5, filled: 5, tagFilled: 2, stuck: 0.8, opt: [11, 15] }),
+  L({ types: 6, filled: 6, tagFilled: 1, stuck: 1.2, opt: [12, 16] }),
+  L({ types: 6, filled: 6, tags: 1, tagFilled: 1, stuck: 1.4, opt: [12, 16] }),
+  L({ types: 6, filled: 6, tagFilled: 2, stuck: 1.6, opt: [13, 17] }),
+  // 3 Mystery Wraps (15-22): what you can't see is part of the difficulty, so lower targets
+  L({ types: 4, filled: 4, hidden: 'some', stuck: 0.4, opt: [8, 12] }),
+  L({ types: 5, filled: 5, hidden: 'some', stuck: 0.6, opt: [10, 14] }),
+  L({ types: 5, filled: 5, hidden: 'all', stuck: 0.7, opt: [10, 14] }),
+  L({ types: 5, filled: 5, tagFilled: 1, hidden: 'some', stuck: 0.9, opt: [11, 15] }),
+  L({ types: 6, filled: 6, hidden: 'some', stuck: 1.0, opt: [12, 16] }),
+  L({ types: 6, filled: 6, hidden: 'all', stuck: 1.1, opt: [12, 16] }),
+  L({ types: 6, filled: 6, tagFilled: 1, hidden: 'some', stuck: 1.3, opt: [13, 17] }),
+  L({ types: 6, filled: 6, hidden: 'all', stuck: 1.5, opt: [13, 17] }),
   // 4 Padlocks (23-30)
-  L({ types: 4, filled: 4, empty: 1, locks: 1, pct: 0.3 }),
-  L({ types: 5, filled: 5, empty: 1, locks: 1, pct: 0.45 }),
-  L({ types: 5, filled: 5, empty: 1, locks: 2, pct: 0.55 }),
-  L({ types: 6, filled: 6, empty: 1, locks: 1, hidden: 'some', pct: 0.6 }),
-  L({ types: 6, filled: 6, empty: 1, locks: 1, tagFilled: 1, pct: 0.65 }),
-  L({ types: 6, filled: 6, empty: 1, locks: 2, pct: 0.75 }),
-  L({ types: 7, filled: 7, empty: 1, locks: 2, pct: 0.8 }),
-  L({ types: 7, filled: 7, empty: 1, locks: 2, hidden: 'some', pct: 0.95 }),
+  L({ types: 5, filled: 5, locks: 1, stuck: 0.5, opt: [9, 13] }),
+  L({ types: 5, filled: 5, locks: 1, stuck: 0.8, opt: [10, 14] }),
+  L({ types: 5, filled: 5, locks: 2, stuck: 1.0, opt: [11, 15] }),
+  L({ types: 5, filled: 5, locks: 1, hidden: 'some', stuck: 0.9, opt: [11, 15] }),
+  L({ types: 6, filled: 6, locks: 1, tagFilled: 1, stuck: 1.3, opt: [12, 16] }),
+  L({ types: 6, filled: 6, locks: 2, stuck: 1.5, opt: [13, 17] }),
+  L({ types: 6, filled: 6, locks: 2, hidden: 'some', stuck: 1.5, opt: [13, 17] }),
+  L({ types: 7, filled: 7, locks: 2, stuck: 1.8, opt: [14, 18] }),
   // 5 Conveyor (31-38)
-  L({ types: 4, filled: 3, empty: 2, belt: 4, pct: 0.3 }),
-  L({ types: 5, filled: 4, empty: 1, belt: 4, pct: 0.45 }),
-  L({ types: 5, filled: 4, empty: 2, belt: 6, pct: 0.55 }),
-  L({ types: 6, filled: 5, empty: 1, belt: 5, pct: 0.6 }),
-  L({ types: 5, filled: 4, empty: 1, belt: 5, tagFilled: 1, pct: 0.65 }),
-  L({ types: 6, filled: 5, empty: 1, belt: 6, locks: 1, pct: 0.75 }),
-  L({ types: 6, filled: 5, empty: 1, belt: 7, hidden: 'some', pct: 0.8 }),
-  L({ types: 7, filled: 6, empty: 1, belt: 8, locks: 1, pct: 0.95 }),
+  L({ types: 4, filled: 3, belt: 4, stuck: 0.5, opt: [9, 13] }),
+  L({ types: 5, filled: 4, belt: 4, stuck: 0.8, opt: [10, 14] }),
+  L({ types: 5, filled: 4, belt: 6, stuck: 1.0, opt: [11, 15] }),
+  L({ types: 6, filled: 5, belt: 5, stuck: 1.2, opt: [12, 16] }),
+  L({ types: 5, filled: 4, belt: 5, tagFilled: 1, stuck: 1.2, opt: [12, 16] }),
+  L({ types: 6, filled: 5, belt: 6, locks: 1, stuck: 1.5, opt: [13, 17] }),
+  L({ types: 6, filled: 5, belt: 7, hidden: 'some', stuck: 1.5, opt: [13, 18] }),
+  L({ types: 7, filled: 6, belt: 8, locks: 1, stuck: 2.0, opt: [15, 20] }),
   // 6 Cubbies (39-46)
-  L({ types: 5, filled: 5, empty: 1, cubbies: [1], pct: 0.3 }),
-  L({ types: 5, filled: 5, empty: 1, cubbies: [1, 1], pct: 0.45 }),
-  L({ types: 6, filled: 6, empty: 1, cubbies: [2], pct: 0.55 }),
-  L({ types: 6, filled: 6, empty: 1, cubbies: [1], tagFilled: 1, pct: 0.6 }),
-  L({ types: 6, filled: 6, empty: 1, cubbies: [1, 1], locks: 1, pct: 0.65 }),
-  L({ types: 6, filled: 5, empty: 1, cubbies: [1], belt: 5, pct: 0.75 }),
-  L({ types: 7, filled: 7, empty: 1, cubbies: [1, 2], hidden: 'some', pct: 0.8 }),
-  L({ types: 7, filled: 7, empty: 1, cubbies: [2], locks: 1, tagFilled: 1, pct: 0.95 }),
-  // 7 Workshop (47-60): everything mixed, a sawtooth with breathers
-  L({ types: 6, filled: 6, empty: 1, tagFilled: 1, hidden: 'some', pct: 0.5 }),
-  L({ types: 6, filled: 6, empty: 1, locks: 1, cubbies: [1], pct: 0.6 }),
-  L({ types: 6, filled: 5, empty: 1, belt: 6, tagFilled: 1, pct: 0.65 }),
-  L({ types: 7, filled: 7, empty: 1, locks: 1, hidden: 'all', pct: 0.75 }),
-  L({ types: 6, filled: 6, empty: 2, cubbies: [1, 1], hidden: 'some', pct: 0.55 }),
-  L({ types: 7, filled: 6, empty: 1, belt: 7, cubbies: [1], pct: 0.75 }),
-  L({ types: 7, filled: 7, empty: 2, locks: 1, tagFilled: 2, pct: 0.8 }),
-  L({ types: 7, filled: 7, empty: 2, tagFilled: 1, hidden: 'all', pct: 0.6 }),
-  L({ types: 7, filled: 6, empty: 1, belt: 6, locks: 1, hidden: 'some', pct: 0.85 }),
-  L({ types: 7, filled: 7, empty: 1, cubbies: [2], locks: 1, tagFilled: 1, pct: 0.85 }),
-  L({ types: 8, filled: 8, empty: 2, hidden: 'all', pct: 0.8 }),
-  L({ types: 8, filled: 7, empty: 1, belt: 6, locks: 1, pct: 0.9 }),
-  L({ types: 8, filled: 8, empty: 1, locks: 1, tagFilled: 1, hidden: 'some', pct: 0.9 }),
-  L({ types: 8, filled: 8, empty: 2, cubbies: [1], locks: 2, tagFilled: 1, hidden: 'all', pct: 0.95 }),
+  L({ types: 5, filled: 5, empty: 1, cubbies: [1], stuck: 0.6, opt: [11, 15] }),
+  L({ types: 5, filled: 5, empty: 1, cubbies: [1, 1], stuck: 0.8, opt: [11, 15] }),
+  L({ types: 6, filled: 6, empty: 1, cubbies: [2], stuck: 1.0, opt: [13, 17] }),
+  L({ types: 6, filled: 6, cubbies: [1], tagFilled: 1, stuck: 1.2, opt: [13, 17] }),
+  L({ types: 6, filled: 6, empty: 1, cubbies: [1], locks: 1, stuck: 1.4, opt: [13, 18] }),
+  L({ types: 6, filled: 5, cubbies: [1], belt: 5, stuck: 1.5, opt: [13, 18] }),
+  L({ types: 7, filled: 7, empty: 1, cubbies: [1, 2], hidden: 'some', stuck: 1.6, opt: [15, 20] }),
+  L({ types: 6, filled: 6, empty: 1, cubbies: [1], locks: 1, tagFilled: 1, stuck: 2.0, opt: [15, 20] }),
+  // 7 Workshop (47-60): everything mixed, a gentle sawtooth with breathers
+  L({ types: 6, filled: 6, tagFilled: 1, hidden: 'some', stuck: 1.2, opt: [14, 18] }),
+  L({ types: 6, filled: 6, empty: 1, locks: 1, cubbies: [1], stuck: 1.4, opt: [14, 19] }),
+  L({ types: 6, filled: 5, belt: 6, tagFilled: 1, stuck: 1.6, opt: [15, 20] }),
+  L({ types: 7, filled: 7, locks: 1, hidden: 'all', stuck: 1.6, opt: [16, 21] }),
+  L({ types: 6, filled: 6, empty: 1, cubbies: [1, 1], hidden: 'some', stuck: 1.3, opt: [14, 19] }),
+  L({ types: 7, filled: 6, belt: 7, cubbies: [1], stuck: 1.8, opt: [16, 22] }),
+  L({ types: 7, filled: 7, locks: 1, tagFilled: 2, stuck: 2.0, opt: [17, 22] }),
+  L({ types: 7, filled: 7, tagFilled: 1, hidden: 'all', stuck: 1.7, opt: [16, 21] }),
+  L({ types: 7, filled: 6, belt: 6, locks: 1, hidden: 'some', stuck: 2.1, opt: [17, 23] }),
+  L({ types: 7, filled: 7, empty: 1, cubbies: [2], locks: 1, tagFilled: 1, stuck: 2.2, opt: [17, 23] }),
+  L({ types: 8, filled: 8, hidden: 'all', stuck: 2.0, opt: [18, 24] }),
+  L({ types: 8, filled: 7, belt: 6, locks: 1, stuck: 2.3, opt: [18, 24] }),
+  L({ types: 8, filled: 8, locks: 1, tagFilled: 1, hidden: 'some', stuck: 2.4, opt: [19, 25] }),
+  L({ types: 8, filled: 8, cubbies: [1], locks: 2, tagFilled: 1, hidden: 'all', stuck: 2.6, opt: [19, 26] }),
 ];
 
 export const chapterOf = (level) => CHAPTERS.find((c) => level >= c.from && level <= c.to) || BONUS_CHAPTER;
