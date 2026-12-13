@@ -831,7 +831,7 @@ export class Game {
     el.classList.toggle('fresh', !!fresh);
     el.classList.remove('hidden');
     $('helpers').classList.add('hidden'); // play is over: the card's buttons are the way on
-    if (document.body.classList.contains('portrait')) this.app.refit(true); // the shelf moves up, in view
+    if (document.body.classList.contains('portrait') || document.body.classList.contains('side')) this.app.refit(true); // the shelf moves aside, in view
     if (fresh) {
       this.app.confetti($('confetti'), st * 18);
       if (this.unlockedTheme) this.app.toast(`New shelf theme unlocked: ${this.unlockedTheme.name}! Pick it from the menu.`, 4200);
@@ -845,7 +845,7 @@ export class Game {
     $('results').classList.add('hidden');
     $('chapter-end').classList.add('hidden');
     $('helpers').classList.remove('hidden');
-    if (was && this.active && document.body.classList.contains('portrait')) this.app.refit(true);
+    if (was && this.active && (document.body.classList.contains('portrait') || document.body.classList.contains('side'))) this.app.refit(true);
   }
 
   /** The result banner: in the dock (bottom bar or right column), never over the shelves. */

@@ -25,7 +25,7 @@ export const CB_COLORS = [0xd55e00, 0x009e73, 0xf0e442, 0x0072b2, 0xcc79a7, 0x56
  */
 export const THEMES = [
   { id: 'clay', name: 'Clay', finish: 'clay', stars: 0, rough: 0.92, metal: 0, sat: 1, wall: 0xefe6d8, floor: 0xd9c9b0, wood: 0xe8d5b5, woodDark: 0xc9ad85, back: 0xd8c4a4, emblem: 0xfff6e6, glow: 0 },
-  { id: 'glaze', name: 'Glaze', finish: 'gloss', stars: 25, rough: 0.16, metal: 0, sat: 1.05, wall: 0xe4ece9, floor: 0xb9cbc6, wood: 0xf1efe9, woodDark: 0xb9c2bf, back: 0xa9bdb8, emblem: 0xffffff, glow: 0 },
+  { id: 'glaze', name: 'Glaze', finish: 'gloss', stars: 25, rough: 0.16, metal: 0, sat: 1.3, wall: 0xe4ece9, floor: 0xb9cbc6, wood: 0xf1efe9, woodDark: 0xb9c2bf, back: 0xa9bdb8, emblem: 0xffffff, glow: 0 },
   { id: 'wood', name: 'Toy Wood', finish: 'grain', stars: 60, rough: 0.7, metal: 0, sat: 0.85, wall: 0xdce9d5, floor: 0xb08d63, wood: 0xc99c6a, woodDark: 0x9a7048, back: 0xb98f62, emblem: 0xf7ecd8, glow: 0 },
   { id: 'felt', name: 'Felt', finish: 'felt', stars: 100, rough: 1, metal: 0, sat: 0.8, wall: 0xf0dcdc, floor: 0xc9a7a3, wood: 0xeadad2, woodDark: 0xbfa59b, back: 0xd9c0b8, emblem: 0xfff3ee, glow: 0 },
   { id: 'stone', name: 'Stone', finish: 'speckle', stars: 140, rough: 0.55, metal: 0.05, sat: 0.6, wall: 0xd7d9de, floor: 0x9a9ea8, wood: 0xbfc3cb, woodDark: 0x8d929c, back: 0xa9adb6, emblem: 0xf4f4f6, glow: 0 },
@@ -214,7 +214,7 @@ function finishTexture(finish) {
 export function itemMaterial(theme, env = null) {
   if (theme.finish === 'gloss') {
     // glazed ceramic: a clear coat over the colour, with a soft studio reflection
-    return new THREE.MeshPhysicalMaterial({ roughness: 0.3, metalness: 0, color: 0xffffff, clearcoat: 1, clearcoatRoughness: 0.05, envMap: env, envMapIntensity: 0.75 });
+    return new THREE.MeshPhysicalMaterial({ roughness: 0.3, metalness: 0, color: 0xffffff, clearcoat: 1, clearcoatRoughness: 0.04, envMap: env, envMapIntensity: 0.4 });
   }
   const map = typeof document !== 'undefined' ? finishTexture(theme.finish) : null;
   return new THREE.MeshStandardMaterial({ roughness: theme.rough, metalness: theme.metal, color: 0xffffff, map, bumpMap: theme.finish === 'felt' ? map : null, bumpScale: 0.6 });
