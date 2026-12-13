@@ -55,10 +55,12 @@ function area() {
     const side = document.body.classList.contains('side');
     const dock = rel($('dock'));
     const tipH = 0; // the tutorial line sits over the cell headroom, so it needs no room of its own
-    if (document.body.classList.contains('portrait') && !$('results').classList.contains('hidden')) {
-      // the results card sits low: frame the finished shelf in the space above it
+    if (!$('results').classList.contains('hidden')) {
       const card = rel($('res-card'));
-      return { x: m, y: top, w: W - 2 * m, h: Math.max(80, card.y - top - m) };
+      // upright: the results card sits low, so frame the finished shelf in the space above it
+      if (document.body.classList.contains('portrait')) return { x: m, y: top, w: W - 2 * m, h: Math.max(80, card.y - top - m) };
+      // a phone on its side: the card is on the right, the shelf to its left
+      if (side) return { x: m, y: top, w: Math.max(80, card.x - 2 * m), h: H - top - m };
     }
     if (side) return { x: m, y: top + tipH, w: dock.x - 2 * m + 6, h: H - top - tipH - m };
     const inner = dock.y + 10; // the dock has padding: count from its contents

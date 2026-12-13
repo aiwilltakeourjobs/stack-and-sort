@@ -999,6 +999,24 @@ body.night .lv.locked {
   min-height: calc(var(--tap) * 1.15);
   font-size: calc(19px * var(--u));
 }
+/* phones on their side: the card takes the right column, the shelf stays in view on the left */
+body.side #results {
+  justify-content: flex-end;
+  padding-right: calc(10px * var(--u));
+  background: linear-gradient(to right, rgba(43, 42, 51, 0), rgba(43, 42, 51, 0.28));
+}
+body.side #res-card {
+  width: min(calc(300px * var(--u)), 46%);
+  gap: calc(6px * var(--u));
+  padding: calc(12px * var(--u)) calc(14px * var(--u));
+}
+body.side #res-title {
+  font-size: calc(32px * var(--u));
+}
+body.side #res-stars .star {
+  width: calc(38px * var(--u));
+  height: calc(38px * var(--u));
+}
 /* phones and tablets upright: the card sits low, the camera frames the shelf above it */
 body.portrait #results {
   align-items: flex-end;
@@ -1140,6 +1158,9 @@ body.still .cf {
 }
 #adbreak p {
   margin: 0;
+  padding: 0 calc(18px * var(--u));
+  text-align: center;
+  font-size: calc(16px * var(--u));
 }
 #adbreak .logo em {
   color: var(--gold);
