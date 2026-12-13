@@ -5,6 +5,7 @@ import { nextLevel, totalStars, starsOf, liveStreak, isOpen, levelsDone } from '
 import { todayKey, MAIN_LEVELS, getLevel } from './logic/levels.js';
 import { CHAPTERS } from './logic/plan.js';
 import { THEMES, themeById, KIND_CSS, KINDS } from './three/kit.js';
+import { themePreview } from './three/preview.js';
 import { icon, star, stars as starsHtml } from './icons.js';
 import { isMuted, isSiteMuted, musicOn, toggleMusic, toggleSound, sfx } from './audio.js';
 
@@ -96,9 +97,15 @@ export function createScreens(app) {
       const sel = s.theme === t.id || (!THEMES.some((x) => x.id === s.theme) && t.id === 'clay');
       const b = document.createElement('button');
       b.className = 'tag th' + (sel ? ' sel' : '') + (open ? '' : ' locked');
-      const chips = KIND_CSS.slice(0, 4).map((c) => `<i style="background:${c}"></i>`).join('');
-      b.innerHTML = `<span class="sw" style="background:linear-gradient(${hex(t.wall)} 0 34%, ${hex(t.woodDark)} 34% 44%, ${hex(t.back)} 44% 82%, ${hex(t.wood)} 82%)">${chips}</span>
-        <span class="nm"><span>${t.name}</span><span>${sel ? icon('check') : open ? '' : `${icon('lock')} ${t.stars}`}</span></span>`;
+      let pic = '';
+      try {
+        pic = themePreview(app.world, t);
+      } catch (e) {
+        console.warn('[themes] preview failed', e); // the swatch colour still shows
+      }
+      const finish = { clay: 'Matte clay', gloss: 'Glossy glaze', grain: 'Wood grain', felt: 'Soft felt', speckle: 'Speckled stone' }[t.finish] || '';
+      b.innerHTML = `<span class="sw" style="background:${hex(t.wall)}">${pic ? `<img src="${pic}" alt="" draggable="false">` : ''}${open ? '' : `<span class="lk">${icon('lock')} ${t.stars}</span>`}</span>
+        <span class="nm"><span>${t.name}<small>${t.id === 'kiln' ? 'Night room, glowing emblems' : finish}</small></span><span>${sel ? icon('check') : ''}</span></span>`;
       b.setAttribute('aria-label', open ? `${t.name} theme${sel ? ', selected' : ''}` : `${t.name} theme, needs ${t.stars} stars`);
       b.onclick = () => {
         if (!open) {
@@ -164,6 +171,26 @@ export function createScreens(app) {
     return [sound, music];
   }
 
+  function a11yToggles() {
+    const s = getSave();
+    const make = (key, label, ic) => {
+      const b = btn(label, 'toggle', null, () => {
+        s.a11y[key] = !s.a11y[key];
+        persist();
+        app.applyA11y();
+        paint();
+      });
+      const paint = () => {
+        b.classList.toggle('off', !s.a11y[key]);
+        b.innerHTML = `${icon(ic)}<span class="lab">${label}</span><b>${s.a11y[key] ? 'ON' : 'OFF'}</b>`;
+        b.setAttribute('aria-pressed', String(s.a11y[key]));
+      };
+      paint();
+      return b;
+    };
+    return [make('cb', 'Colour-blind colours', 'eye'), make('contrast', 'High contrast', 'contrast'), make('still', 'Reduced motion', 'still')];
+  }
+
   function modal(kind, data = {}) {
     const sheet = $('sheet');
     const parts = [];
@@ -176,7 +203,7 @@ export function createScreens(app) {
       row.append(btn('Levels', '', 'grid', () => close(() => app.go('levels'))), btn('Menu', '', 'home', () => close(() => app.go('menu'))));
       parts.push(row, ...toggles());
     } else if (kind === 'settings') {
-      parts.push(el('h2', '', 'Settings'), ...toggles(), btn('Done', 'gold', 'check', () => close()));
+      parts.push(el('h2', '', 'Settings'), ...toggles(), el('p', 'kicker', 'Accessibility'), ...a11yToggles(), btn('Done', 'gold', 'check', () => close()));
     } else if (kind === 'intro') {
       const list = data.chapters || [data.chapter];
       if (data.daily) {

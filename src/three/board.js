@@ -49,7 +49,8 @@ export function createBoard(world) {
     frost: new THREE.MeshStandardMaterial({ color: 0x5a4a3a, roughness: 1, transparent: true, opacity: 0.32 }),
     rubber: new THREE.MeshStandardMaterial({ color: 0x4a4e5c, roughness: 0.9 }),
     roller: new THREE.MeshStandardMaterial({ color: 0x8a8f9e, roughness: 0.4, metalness: 0.4 }),
-    ribbon: new THREE.MeshStandardMaterial({ color: 0x2b2a33, roughness: 0.6 }),
+    ribbon: new THREE.MeshStandardMaterial({ color: 0xe0a93a, roughness: 0.38, metalness: 0.25, emissive: 0x6b4300, emissiveIntensity: 0.25 }),
+    ribbonEdge: new THREE.MeshStandardMaterial({ color: 0xfff1c9, roughness: 0.5 }),
     target: new THREE.MeshStandardMaterial({ color: 0xffe27a, emissive: 0xffc93c, emissiveIntensity: 0.6, transparent: true, opacity: 0.85 }),
     label: new THREE.MeshStandardMaterial({ color: 0xfffbf3, roughness: 0.8 }),
     lip: new THREE.MeshStandardMaterial({ color: 0xe3b23c, roughness: 0.6 }),
@@ -76,15 +77,23 @@ export function createBoard(world) {
     for (const im of [stringIM, qIM, ...emblemIMs]) im.castShadow = false;
   }
 
+  const opts = { cb: false, contrast: false, still: false };
+  /** Accessibility: colour-blind palette, high-contrast emblems, reduced motion. */
+  function setOptions(o) {
+    Object.assign(opts, o);
+    if (theme) setTheme(theme);
+  }
+  const colorOf = (k) => kindColor(k, theme, opts.cb);
+
   function setTheme(t) {
     theme = t;
     mats.wood.color.setHex(t.wood);
     mats.woodDark.color.setHex(t.woodDark);
     mats.back.color.setHex(t.back);
-    mats.emblem.color.setHex(t.emblem);
-    mats.emblem.emissive.setHex(t.glow ? t.emblem : 0x000000);
-    mats.emblem.emissiveIntensity = t.glow;
-    mats.ribbon.color.setHex(t.id === 'kiln' ? 0xf2c14e : 0x2b2a33);
+    mats.emblem.color.setHex(opts.contrast ? 0xffffff : t.emblem);
+    mats.emblem.emissive.setHex(opts.contrast ? 0xffffff : t.glow ? t.emblem : 0x000000);
+    mats.emblem.emissiveIntensity = opts.contrast ? 0.55 : t.glow;
+    if (opts.contrast) mats.back.color.setHex(t.id === 'kiln' ? 0x0e0d14 : 0x5b4a3a); // dark bays: pieces stand out
     makeIMs();
     if (level) {
       buildShelf();
@@ -110,7 +119,8 @@ export function createBoard(world) {
       const rows = Math.ceil(N / c);
       if (c > 1 && Math.ceil(N / (c - 1)) === rows) continue;
       const gw = Math.max(c * CW, beltMin) + 0.3, gh = rows * CH + beltH + 0.2;
-      const scale = Math.min(aspect / gw, 1 / gh); // relative px per unit
+      let scale = Math.min(aspect / gw, 1 / gh); // relative px per unit
+      if (rows > 1 && N - (rows - 1) * c === 1) scale *= 0.85; // a lone cell on the last row looks broken
       if (!best || scale > best.scale * 1.001) best = { c, rows, gw, gh, scale };
     }
     const { c, rows } = best;
@@ -219,7 +229,7 @@ export function createBoard(world) {
       if (spec.kind === 'tag') {
         // the label: a paper strip on the cell's top plank (never over the pieces), a tinted back
         // panel and a big faint emblem, all in the label's kind
-        const col = kindColor(spec.tag, theme);
+        const col = colorOf(spec.tag);
         const top = s.y0 + geo.CH - PLANK * 0.35;
         const plate = new THREE.Mesh(new RoundedBoxGeometry(CW * 0.62, 0.2, 0.035, 2, 0.025), mats.label);
         plate.position.set(s.x, top - 0.02, DEPTH / 2 + 0.02);
@@ -254,7 +264,7 @@ export function createBoard(world) {
     const body = new THREE.Mesh(new RoundedBoxGeometry(0.5, 0.42, 0.16, 3, 0.06), mats.brass);
     const shackle = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.04, 8, 20, Math.PI), mats.steel);
     shackle.position.y = 0.2;
-    const em = new THREE.Mesh(G.labelEmblems[kind], new THREE.MeshStandardMaterial({ color: kindColor(kind, theme), roughness: 0.5 }));
+    const em = new THREE.Mesh(G.labelEmblems[kind], new THREE.MeshStandardMaterial({ color: colorOf(kind), roughness: 0.5 }));
     em.userData.shared = true;
     em.position.z = 0.085;
     em.scale.setScalar(1.1);
@@ -333,7 +343,7 @@ export function createBoard(world) {
           }
         } else {
           slabIM.setMatrixAt(ns, m4);
-          slabIM.setColorAt(ns++, col.copy(kindColor(it.kind, theme)));
+          slabIM.setColorAt(ns++, col.copy(colorOf(it.kind)));
           emblemIMs[it.kind].setMatrixAt(ne[it.kind]++, m4);
         }
       }
@@ -349,21 +359,45 @@ export function createBoard(world) {
   }
 
   // ---------------------------------------------------------------- ribbons (finished stacks)
+  /** A gold ribbon round a finished stack: a band down the front and a bow on top. */
   function ribbonFor(i) {
     const s = geo.spots[i];
     const n = items[i].length;
     const g = new THREE.Group();
-    const h = n * IH + 0.04;
-    const band = new THREE.Mesh(new THREE.BoxGeometry(0.06, h, ID + 0.05), mats.ribbon);
-    band.position.set(s.x - 0.3, s.base + h / 2 - 0.01, 0);
-    const bowL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.07, 0.07), mats.ribbon);
-    const bowR = bowL.clone();
-    bowL.position.set(s.x - 0.38, s.base + h + 0.02, ID / 2 - 0.05);
-    bowR.position.set(s.x - 0.22, s.base + h + 0.02, ID / 2 - 0.05);
-    bowL.rotation.z = 0.5;
-    bowR.rotation.z = -0.5;
-    for (const o of [band, bowL, bowR]) o.castShadow = true;
-    g.add(band, bowL, bowR);
+    const h = n * IH + 0.03;
+    const band = new THREE.Group(); // grows upward during the tie
+    const front = new THREE.Mesh(new THREE.BoxGeometry(0.12, h, 0.02), mats.ribbon);
+    front.position.set(0, h / 2, ID / 2 + 0.012);
+    const topB = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.02, ID + 0.02), mats.ribbon);
+    topB.position.set(0, h + 0.005, 0);
+    const edge = new THREE.Mesh(new THREE.BoxGeometry(0.035, h, 0.022), mats.ribbonEdge);
+    edge.position.set(0, h / 2, ID / 2 + 0.014);
+    band.add(front, topB, edge);
+    band.position.set(s.x - 0.3, s.base - 0.01, 0); // off to the side: the emblems stay readable
+    const bow = new THREE.Group();
+    const loopGeo = new THREE.TorusGeometry(0.11, 0.035, 8, 18);
+    const L = new THREE.Mesh(loopGeo, mats.ribbon);
+    const R = new THREE.Mesh(loopGeo, mats.ribbon);
+    L.scale.set(1.25, 0.8, 1);
+    R.scale.set(1.25, 0.8, 1);
+    L.position.set(-0.13, 0.06, 0);
+    R.position.set(0.13, 0.06, 0);
+    L.rotation.z = -0.35;
+    R.rotation.z = 0.35;
+    const knot = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 8), mats.ribbon);
+    knot.position.y = 0.04;
+    const tailGeo = new THREE.BoxGeometry(0.06, 0.2, 0.02);
+    const tL = new THREE.Mesh(tailGeo, mats.ribbon);
+    const tR = new THREE.Mesh(tailGeo, mats.ribbon);
+    tL.position.set(-0.06, -0.06, 0.02);
+    tR.position.set(0.06, -0.06, 0.02);
+    tL.rotation.z = 0.4;
+    tR.rotation.z = -0.4;
+    bow.add(L, R, knot, tL, tR);
+    bow.position.set(s.x - 0.3, s.base + h + 0.06, ID / 2 + 0.03);
+    for (const o of [front, topB, L, R, knot]) o.castShadow = true;
+    g.add(band, bow);
+    g.userData = { band, bow, i };
     return g;
   }
   function buildRibbons() {
@@ -465,18 +499,54 @@ export function createBoard(world) {
     });
   }
 
-  /** Grow the ribbon on a stack that was just finished. */
-  function tie(i) {
+  /** Tie the ribbon on a stack that was just finished: the stack squeezes, the band runs up,
+   *  the bow pops on top, and a ring of gold sparks bursts from it. */
+  async function tie(i) {
     const r = ribbonFor(i);
+    const { band, bow } = r.userData;
     ribbons.add(r);
-    r.scale.set(1, 0.01, 1);
-    const s = geo.spots[i];
-    r.position.y = 0;
-    return world.tween(320, (t) => {
-      r.scale.y = Math.max(0.01, t);
-      r.position.y = s.base * (1 - t);
+    band.scale.y = 0.01;
+    bow.scale.setScalar(0.01);
+    const list = items[i].slice();
+    const tok = ++animSeq;
+    list.forEach((it) => (it.anim = tok));
+    const sparks = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.05), mats.ribbon, 10);
+    sparks.visible = false;
+    root.add(sparks);
+    await world.tween(260, (t) => {
+      band.scale.y = Math.max(0.01, t);
+      const k = Math.sin(t * Math.PI) * 0.08; // a little hug
+      list.forEach((it) => it.anim === tok && it.s.set(1 - k, 1, 1 - k * 0.5));
+      write();
+    }, ease.out);
+    list.forEach((it) => it.anim === tok && it.s.set(1, 1, 1));
+    if (opts.still) {
+      bow.scale.setScalar(1);
+      root.remove(sparks);
+      write();
+      return;
+    }
+    sparks.visible = true;
+    const c = bow.position.clone();
+    const m = new THREE.Matrix4();
+    await world.tween(420, (t) => {
+      bow.scale.setScalar(Math.max(0.01, ease.back(Math.min(1, t * 1.6))));
+      bow.rotation.z = Math.sin(t * Math.PI * 3) * 0.15 * (1 - t);
+      for (let k = 0; k < 10; k++) {
+        const a = (k / 10) * Math.PI * 2;
+        const d = 0.1 + t * 0.55;
+        const sc = Math.max(0.01, 1 - t);
+        m.makeRotationZ(a + t * 4).setPosition(c.x + Math.cos(a) * d, c.y + Math.sin(a) * d * 0.8 + 0.1, c.z + 0.05);
+        m.scale(new THREE.Vector3(sc, sc, sc));
+        sparks.setMatrixAt(k, m);
+      }
+      sparks.instanceMatrix.needsUpdate = true;
       world.invalidate();
-    }, ease.back);
+    });
+    root.remove(sparks);
+    sparks.geometry.dispose();
+    bow.rotation.z = 0;
+    world.invalidate();
   }
 
   /** The padlock of spot i drops away. */
@@ -532,6 +602,7 @@ export function createBoard(world) {
 
   /** Win: every item hops, in a wave from left to right. */
   function celebrate() {
+    if (opts.still) return Promise.resolve();
     const all = [];
     items.forEach((list) => list.forEach((it, k) => all.push({ it, y: it.p.y, d: (it.p.x + 6) * 0.05 + k * 0.03 })));
     const tok = ++animSeq;
@@ -625,6 +696,7 @@ export function createBoard(world) {
     hintG.add(tube, head);
     let t = 0;
     hintPulse = (dt) => {
+      if (opts.still) return;
       t += dt;
       const k = 0.6 + 0.4 * Math.sin(t * 5);
       hintMats.from.opacity = hintMats.to.opacity = 0.55 + 0.4 * k;
@@ -725,7 +797,7 @@ export function createBoard(world) {
   }
 
   return {
-    build, relayout, setTheme, setState, syncHidden, showHint, clearHint, lift, move, nudge, tie, unlock, pop, celebrate, showTargets, spotAt, spotRect, topScreen, boardRect, refreshShelf,
+    build, relayout, setTheme, setOptions, setState, syncHidden, showHint, clearHint, lift, move, nudge, tie, unlock, pop, celebrate, showTargets, spotAt, spotRect, topScreen, boardRect, refreshShelf,
     get geo() {
       return geo;
     },
