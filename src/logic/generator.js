@@ -83,14 +83,16 @@ export function hideItems(p, mode) {
 
 /**
  * Move limit and star thresholds from the optimal move count (whole numbers).
- * 3 stars: exactly the fewest possible (so the card's "fewest" and the 3-star target are the
- * same number), except with wraps, where you can't see everything: the fewest + 20%.
+ * 3 stars: the fewest possible (+1 in the first chapter, while you learn). With wraps you can't
+ * see everything, so a fair blind solve gets a move or two: +1 when some pieces are wrapped,
+ * +2 when everything below the top is. Stars mean something: wasted moves cost the third.
  * 2 stars: generous, most of the way from there to the limit.
  */
-export function limitsFor(opt, { slack = 0.5, hidden = false } = {}) {
+export function limitsFor(opt, { slack = 0.5, hidden = false, lenient = false } = {}) {
   const s = slack + (hidden ? 0.15 : 0); // a little more room when you can't see everything
   const limit = opt + Math.max(3, Math.ceil(opt * s));
-  const par3 = hidden ? Math.min(limit - 2, opt + Math.ceil(opt * 0.2)) : opt;
+  const allow = hidden === 'all' ? 2 : hidden ? 1 : lenient ? 1 : 0;
+  const par3 = Math.min(limit - 2, opt + allow);
   const par2 = Math.min(limit - 1, par3 + Math.max(1, Math.ceil((limit - par3) * 0.6)));
   return { limit, par3, par2 };
 }
@@ -202,15 +204,30 @@ export function stuckScore(p, { playouts = 24, seed = 1, opt = 20 } = {}) {
  * Deal, solve and measure one candidate. Returns null if unsolvable (or too easy: opt < minOpt).
  * exact: offline, prove optimality with a big budget; else quickSolve (runtime).
  */
-export function candidate(params, seed, { exact = true, minOpt = 1, maxOpt = Infinity, slack = 0.5, playouts = 0 } = {}) {
+export function candidate(params, seed, { exact = true, minOpt = 1, maxOpt = Infinity, slack = 0.5, playouts = 0, lenient = false } = {}) {
   const p = deal(params, seed);
   if (!p) return null;
   const res = exact ? solve(p, p.stacks, { maxNodes: 2e6 }) : quickSolve(p);
   if (!res.solved || res.moves.length < minOpt || res.moves.length > maxOpt) return null;
   const opt = res.moves.length;
-  const lim = limitsFor(opt, { slack, hidden: !!p.hidden });
+  const lim = limitsFor(opt, { slack, hidden: p.hidden ? params.hidden || 'some' : false, lenient });
   const stuck = playouts ? stuckScore(p, { playouts, seed, opt }) : trapRate(p, lim.limit, 60, seed);
   return { ...p, seed, opt, optimal: res.optimal, ...lim, stuck, solution: res.moves };
+}
+
+/**
+ * Does every padlocked shelf matter? A lock is needed when the puzzle can't be finished without
+ * ever using its shelf (proven by an exhaustive search; a search that runs out of budget doesn't
+ * count as proof). Lock levels keep only deals where it is, so the order you finish kinds in
+ * is the puzzle, not decoration that opens at the end.
+ */
+export function locksNeeded(p, { some = false, maxNodes = 400000 } = {}) {
+  const locks = p.specs.map((s, i) => (s.kind === 'lock' ? i : -1)).filter((i) => i >= 0);
+  return locks.length > 0 && locks[some ? 'some' : 'every']((li) => {
+    const q = { K: p.K, types: p.types, specs: p.specs.filter((_, i) => i !== li), stacks: p.stacks.filter((_, i) => i !== li), hidden: null };
+    const r = solve(q, q.stacks, { maxNodes });
+    return !r.solved && !r.gaveUp;
+  });
 }
 
 /**
@@ -232,11 +249,19 @@ export function pickLevel(params, { baseSeed, tries = 40, pct = 0.5, exact = tru
  * Offline: the candidate whose stuck score is nearest `target`, with the fewest moves in
  * [lo, hi]. A quick score over many deals, then the best few are measured again more closely.
  */
-export function pickByTarget(params, { baseSeed, target, opt: [lo, hi], tries = 120, slack = 0.5 }) {
-  const found = [];
+export function pickByTarget(params, { baseSeed, target, opt: [lo, hi], tries = 120, slack = 0.5, lenient = false }) {
+  let found = [];
   for (let k = 0; k < tries; k++) {
-    const c = candidate(params, (baseSeed + k * 7919) >>> 0, { exact: true, minOpt: lo, maxOpt: hi, slack, playouts: 16 });
+    const c = candidate(params, (baseSeed + k * 7919) >>> 0, { exact: true, minOpt: lo, maxOpt: hi, slack, playouts: 16, lenient });
     if (c) found.push(c);
+  }
+  if (params.locks && !(params.cubbies || []).length) {
+    // padlocks must matter: keep only deals that can't be finished without every locked shelf
+    // (with two padlocks, at least one must be needed when no deal needs both)
+    const all = found.filter((c) => locksNeeded(c));
+    const some = all.length ? all : found.filter((c) => locksNeeded(c, { some: true }));
+    if (some.length) found = some;
+    else console.warn('  no deal needs a lock: kept the closest anyway');
   }
   if (!found.length) return null;
   found.sort((a, b) => Math.abs(a.stuck - target) - Math.abs(b.stuck - target));

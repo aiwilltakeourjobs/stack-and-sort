@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PLAN, slackFor, chapterOf } from '../src/logic/plan.js';
-import { pickByTarget, limitsFor, stuckScore } from '../src/logic/generator.js';
+import { pickByTarget, limitsFor, stuckScore, locksNeeded } from '../src/logic/generator.js';
 import { solve } from '../src/logic/solver.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -23,7 +23,7 @@ function level1() {
   };
   const res = solve(p);
   const opt = res.moves.length;
-  return { ...p, seed: 0, opt, optimal: true, ...limitsFor(opt, { slack: 1 }), stuck: stuckScore(p, { opt }), solution: res.moves };
+  return { ...p, seed: 0, opt, optimal: true, ...limitsFor(opt, { slack: 1, lenient: true }), stuck: stuckScore(p, { opt }), solution: res.moves };
 }
 
 const out = [];
@@ -35,14 +35,14 @@ PLAN.forEach((params, idx) => {
   if (!params) lv = level1();
   else {
     const { stuck, opt, ...deal } = params;
-    lv = pickByTarget(deal, { baseSeed: 1000 * n + 17, target: stuck, opt, tries: 120, slack: slackFor(n) });
+    lv = pickByTarget(deal, { baseSeed: 1000 * n + 17, target: stuck, opt, tries: deal.locks ? 400 : 120, slack: slackFor(n), lenient: n <= 6 });
     if (!lv) throw new Error(`level ${n}: no candidate with ${opt[0]}-${opt[1]} moves, change its plan`);
   }
   if (!lv.optimal) throw new Error(`level ${n}: solution not proven optimal`);
   const { _groups, _tagged, candidates, ...clean } = lv;
   clean.stuck = Math.round(lv.stuck * 100) / 100;
   out.push({ n, ch: chapterOf(n).id, ...clean, solution: undefined, trap: undefined });
-  const spots = lv.specs.map((s) => s.kind[0] + s.cap).join(' ');
+  const spots = lv.specs.map((s) => s.kind[0] + s.cap).join(' ') + (lv.specs.some((s) => s.kind === 'lock') ? (locksNeeded(lv) ? ' (locks needed)' : locksNeeded(lv, { some: true }) ? ' (a lock needed)' : ' (LOCK NOT NEEDED)') : '');
   rows.push(`| ${n} | ${chapterOf(n).name} | ${lv.types} | ${spots} | ${lv.hidden ? 'yes' : ''} | ${lv.opt} | ${lv.par3} / ${lv.par2} / ${lv.limit} | ${lv.stuck.toFixed(1)} ${params ? `(target ${params.stuck})` : ''} |`);
   process.stdout.write(`L${n} opt ${lv.opt} limit ${lv.limit} stuck ${lv.stuck.toFixed(2)} target ${params ? params.stuck : 0} (${lv.candidates || 1} candidates)\n`);
 });

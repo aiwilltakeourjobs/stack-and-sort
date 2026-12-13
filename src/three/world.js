@@ -121,8 +121,37 @@ export function createWorld(stage, { lowEnd }) {
     plant.position.set(box.max.x + Math.min(1.1, room * 0.45), 0, 0.15);
   }
 
+  // Glaze: a glazed-tile wall (a canvas texture, no image files)
+  let tileTex = null;
+  function tiles() {
+    if (tileTex) return tileTex;
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 128;
+    const g = cv.getContext('2d');
+    g.fillStyle = '#ffffff';
+    g.fillRect(0, 0, 128, 128);
+    const grd = g.createLinearGradient(0, 0, 128, 128);
+    grd.addColorStop(0, 'rgba(255,255,255,0.9)');
+    grd.addColorStop(1, 'rgba(190,210,205,0.5)');
+    g.fillStyle = grd;
+    g.fillRect(4, 4, 120, 120);
+    g.strokeStyle = 'rgba(120,140,135,0.55)';
+    g.lineWidth = 6;
+    g.strokeRect(0, 0, 128, 128);
+    tileTex = new THREE.CanvasTexture(cv);
+    tileTex.colorSpace = THREE.SRGBColorSpace;
+    tileTex.wrapS = tileTex.wrapT = THREE.RepeatWrapping;
+    tileTex.repeat.set(400 / 0.9, 200 / 0.9);
+    return tileTex;
+  }
+
   function setTheme(t) {
     scene.background = new THREE.Color(t.wall);
+    const gloss = t.finish === 'gloss';
+    wallMat.map = gloss ? tiles() : null;
+    wallMat.roughness = gloss ? 0.35 : 1;
+    wallMat.needsUpdate = true;
+    batten.visible = !gloss;
     winLight.material.opacity = t.id === 'kiln' ? 0.18 : 0.55;
     winLight.material.color.setHex(t.id === 'kiln' ? 0x9fb4ff : 0xffffff);
     wallMat.color.setHex(t.wall);

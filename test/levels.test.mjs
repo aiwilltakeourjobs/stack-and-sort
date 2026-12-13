@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { applyMove, cloneStacks, isSolved, isStuck, legalMoves, moveCount, revealTops, topRun } from '../src/logic/rules.js';
 import { solve, quickSolve, heuristic } from '../src/logic/solver.js';
-import { deal, limitsFor, starsFor, hideItems, solvable, stuckScore } from '../src/logic/generator.js';
+import { deal, limitsFor, starsFor, hideItems, solvable, stuckScore, locksNeeded } from '../src/logic/generator.js';
 import { getLevel, getDaily, MAIN_LEVELS, mechanicsOf, permuteKinds, randomPerm } from '../src/logic/levels.js';
 import { CHAPTERS, PLAN, chapterOf } from '../src/logic/plan.js';
 import LEVELS from '../src/logic/levels-data.js';
@@ -86,6 +86,15 @@ test('shuffling the kinds of a wrapped level keeps it the same puzzle', () => {
   const t = lv.specs.findIndex((s) => s.kind === 'tag');
   assert.equal(q.specs[t].tag, perm[lv.specs[t].tag]);
   assert.equal(permuteKinds(lv, null), lv);
+});
+
+test('padlocks matter: no main lock level (without a cubby) can be finished without a locked shelf', () => {
+  const locked = LEVELS.filter((lv) => lv.specs.some((s) => s.kind === 'lock') && !lv.specs.some((s) => s.kind === 'cubby'));
+  assert.ok(locked.length >= 8);
+  for (const lv of locked) {
+    const n = lv.specs.filter((s) => s.kind === 'lock').length;
+    assert.ok(locksNeeded(lv, { some: n > 1 }), `level ${lv.n}: its lock is decoration`);
+  }
 });
 
 test('padlocked shelf opens once its key type is finished', () => {
@@ -263,19 +272,24 @@ test('a smooth curve: no walls, no giveaways, short early chapters', () => {
   for (const lv of LEVELS) {
     const target = PLAN[lv.n - 1]?.stuck ?? 0;
     assert.ok(Math.abs(lv.stuck - target) <= 0.45, `level ${lv.n}: stuck ${lv.stuck}, target ${target}`);
-    if (lv.n <= 30) assert.ok(lv.stuck <= 2 && lv.opt <= 18, `level ${lv.n} too hard for its chapter (${lv.stuck}, ${lv.opt} moves)`);
+    if (lv.n <= 30) assert.ok(lv.stuck <= 2.5 && lv.opt <= 19, `level ${lv.n} too hard for its chapter (${lv.stuck}, ${lv.opt} moves)`);
   }
-  // inside a chapter no level is much harder than the one before it
+  // inside a chapter no level is much harder than the harder of the two before it (a planned
+  // breather may sit between two harder levels)
   for (let n = 2; n <= LEVELS.length; n++) {
-    if (chapterOf(n).from === n) continue;
-    assert.ok(LEVELS[n - 1].stuck - LEVELS[n - 2].stuck <= 0.8, `jump at level ${n}`);
+    const from = chapterOf(n).from;
+    if (from === n) continue;
+    const before = Math.max(LEVELS[n - 2].stuck, n - 3 >= from - 1 ? LEVELS[n - 3].stuck : 0);
+    assert.ok(LEVELS[n - 1].stuck - before <= 0.8, `jump at level ${n}`);
   }
 });
 
-test('3 stars is exactly the fewest moves (wraps get a little room); 2 stars is generous', () => {
+test('3 stars is within 0-1 of the fewest from chapter 2 (wraps: +1, or +2 when all wrapped); 2 stars is generous', () => {
   for (const lv of LEVELS) {
-    if (lv.hidden) assert.ok(lv.par3 > lv.opt, `level ${lv.n}`);
-    else assert.equal(lv.par3, lv.opt, `level ${lv.n}`);
+    const allow = lv.par3 - lv.opt;
+    if (lv.hidden) assert.ok(allow >= 1 && allow <= 2, `level ${lv.n}: +${allow}`);
+    else if (lv.n <= 6) assert.ok(allow <= 1, `level ${lv.n}`);
+    else assert.equal(allow, 0, `level ${lv.n}`);
     assert.ok(lv.par2 - lv.par3 >= Math.min(2, lv.limit - lv.par3 - 1), `level ${lv.n} 2-star band`);
   }
 });

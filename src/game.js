@@ -3,7 +3,7 @@
 // gameplayStart/Stop: main.js syncs it from game.playing (on the game screen, no modal, not
 // over, no ad). Saves: the run (moves so far) after every move, so a reload resumes the level.
 import cg from '@cg';
-import { FREE_UNDOS, AD_UNDOS, AD_MOVES, FREE_HINT_UNTIL, HINT_MOVES, FIRST_AD_LEVEL, AD_EVERY_WINS, AD_MIN_GAP_MS } from './config.js';
+import { FREE_UNDOS, AD_UNDOS, AD_MOVES, FREE_HINT_UNTIL, HINT_MOVES, FIRST_AD_LEVEL, AD_EVERY_WINS, AD_MIN_GAP_MS, AD_MAX_GAP_MS, AD_QUICK_MS } from './config.js';
 import { applyMove, canTake, cloneStacks, completedTypes, isCompleteStack, isSolved, moveCount, revealTops, taggedKinds, topRun } from './logic/rules.js';
 import { quickSolve } from './logic/solver.js';
 import { starsFor, solvable } from './logic/generator.js';
@@ -56,6 +56,7 @@ export class Game {
     this.active = true;
     this.leaving = false;
     this.nav = (this.nav || 0) + 1; // stale async work (ads, Next) checks this before acting
+    this.startedAt = performance.now();
     this.clearHint();
     this.resetState();
     const save = getSave();
@@ -118,7 +119,8 @@ export class Game {
     this.hints = 0;
     this.hintCredit = 0; // a paid hint that found nothing to show is kept for later
     this.hintPlan = 0; // moves left in a paid hint walk-through
-    this.helped = false; // a hint was shown this attempt: 2 stars at most
+    this.helped = false; // a free hint was shown this attempt: 2 stars at most
+    this.paidHint = false; // the hint walk-through in progress was paid for with an ad
     this.peeked = false; // a move that opened a wrap was undone: 2 stars at most
     this.rescue = 0; // stuck: how many moves back the board can be finished again
     this.capTold = false;
@@ -265,7 +267,7 @@ export class Game {
     const i = this.app.board.spotAt(x, y);
     if (this.busy) {
       // a move is still animating: remember the tap (up to a pick + a drop) and play it after
-      if (i >= 0 && this.queue.length < 2) this.queue.push(i);
+      if (i >= 0 && this.queue.length < 4) this.queue.push(i);
       this.down = { i, x, y, queued: true };
       return;
     }
@@ -285,7 +287,7 @@ export class Game {
     const dragged = Math.hypot(x - d.x, y - d.y) > 14;
     if (!dragged || i < 0 || i === d.i) return;
     if (d.queued || this.busy) {
-      if (this.queue.length < 2) this.queue.push(i); // a drag during an animation: its drop too
+      if (this.queue.length < 4) this.queue.push(i); // a drag during an animation: its drop too
       return;
     }
     if (this.sel === d.i) this.tryMove(this.sel, i);
@@ -301,7 +303,7 @@ export class Game {
     const n = k === '0' ? 10 : parseInt(k, 10);
     const spot = n >= 1 && n <= order.length ? order[n - 1] : -1;
     if (this.busy) {
-      if (spot >= 0 && !this.over && this.queue.length < 2) this.queue.push(spot);
+      if (spot >= 0 && !this.over && this.queue.length < 4) this.queue.push(spot);
       return;
     }
     if (k === 'u' || (k === 'z' && (e.ctrlKey || e.metaKey))) return this.undo();
@@ -413,12 +415,14 @@ export class Game {
 
   /** Play the taps made during the animation, in order. */
   flushQueue() {
-    const q = this.queue.splice(0);
-    for (const i of q) {
-      if (this.busy || !this.playing) break;
+    // up to two moves' worth of taps (pick, drop, pick, drop), played in order: when one starts
+    // a new move, the rest wait for it to land instead of being dropped
+    while (this.queue.length && !this.busy && this.playing) {
+      const i = this.queue.shift();
       if (i === 'undo') this.undo();
       else this.pressSpot(i);
     }
+    if (!this.playing) this.queue = [];
   }
 
   /** A one-line lesson, the first time it matters (once per player). */
@@ -529,6 +533,7 @@ export class Game {
     }
     if (!this.freeHint()) return this.offerAd('hint');
     if (this.hintCredit > 0) this.hintCredit--;
+    this.paidHint = false;
     this.hints++;
     this.hintTotal = 1;
     this.hintPlan = 1;
@@ -538,13 +543,13 @@ export class Game {
 
   /** Glow the next best move's source and target bays, with an arc between them.
    *  Returns false if there was nothing to show (the caller then gives the hint back). */
-  showHint(cont = false, res = quickSolve(this.lv, this.stacks)) {
+  showHint(cont = false, res = quickSolve(this.lv, this.stacks), paid = this.paidHint) {
     if (!res.solved || !res.moves.length) {
       this.hintPlan = 0;
       if (this.deadNow()) this.lose('dead');
       return false;
     }
-    this.helped = true;
+    if (!paid) this.helped = true; // a hint you watched an ad for never costs a star
     this.refreshHud();
     if (!cont && res.moves.length > this.left) this.app.toast(`Finishing takes ${res.moves.length} moves from here, more than you have left. Try Undo.`, 3600);
     else if (!cont) this.tellCap();
@@ -686,6 +691,7 @@ export class Game {
         this.hints++;
         this.hintTotal = HINT_MOVES;
         this.hintPlan = HINT_MOVES;
+        this.paidHint = true;
         if (this.over || !this.showHint()) {
           // nothing to show after all: never eat an ad, keep it for the next press
           this.hintPlan = 0;
@@ -793,7 +799,7 @@ export class Game {
     const lv = this.lv, st = this.earned;
     const perfect = this.used <= lv.opt;
     const title = this.mode === 'daily' ? 'Daily done!' : st === 3 ? (perfect ? 'Spotless!' : 'Perfect!') : st === 2 ? 'Neat!' : 'Sorted!';
-    let sub = `${this.used} moves · ` + (perfect && st === 3 ? 'the fewest possible' : this.cap < 3 && this.used <= lv.par3 ? (this.helped ? 'with a hint: 2 stars at most' : 'after a peek: 2 stars at most') : st < 3 ? `3 stars takes ${lv.par3}` : `the fewest is ${lv.opt}`);
+    let sub = `${this.used} moves · ` + (perfect && st === 3 ? 'the fewest possible' : this.cap < 3 ? (this.helped ? 'free hint used: 2★ max' : 'peeked under a wrap: 2★ max') : st < 3 ? `3 stars takes ${lv.par3}` : `the fewest is ${lv.opt}`);
     const btns = [];
     let kicker = '', pct = null, ptext = '';
     if (this.mode === 'daily') {
@@ -826,6 +832,9 @@ export class Game {
     $('res-bar').style.width = pct === null ? '0' : `${Math.round(pct * 100)}%`;
     $('res-bar').parentElement.classList.toggle('hidden', pct === null);
     $('res-ptext').textContent = ptext;
+    const note = $('res-note');
+    note.textContent = fresh && this.unlockedTheme ? `New theme unlocked: ${this.unlockedTheme.name}! Pick it under Themes.` : '';
+    note.classList.toggle('hidden', !note.textContent);
     $('res-btns').replaceChildren(...btns);
     const el = $('results');
     el.classList.toggle('fresh', !!fresh);
@@ -834,8 +843,9 @@ export class Game {
     if (document.body.classList.contains('portrait') || document.body.classList.contains('side')) this.app.refit(true); // the shelf moves aside, in view
     if (fresh) {
       this.app.confetti($('confetti'), st * 18);
-      if (this.unlockedTheme) this.app.toast(`New shelf theme unlocked: ${this.unlockedTheme.name}! Pick it from the menu.`, 4200);
-      else if (this.mode === 'level' && this.levelN === 3) this.app.toast('Stars unlock new shelf themes.', 3600);
+      if (this.unlockedTheme) {
+        /* said inside the card (a toast would sit on its header) */
+      } else if (this.mode === 'level' && this.levelN === 3) this.app.toast('Stars unlock new shelf themes.', 3600);
       setTimeout(() => btns[btns.length - 1]?.focus({ preventScroll: true }), 50);
     }
   }
@@ -862,11 +872,13 @@ export class Game {
     const btns = [];
     const dead = this.over === 'dead';
     const title = dead ? 'Stuck' : 'Out of moves';
-    const sub = dead ? "This shelf can't be finished from here." : 'Undo, restart, or get a few more moves.';
+    const sub = dead ? "This board can't be finished from here." : 'Undo, restart, or get a few more moves.';
     if (dead) {
-      // the free way out: straight back to the last position that can still be finished
-      if (this.rescue < this.history.length) btns.push(btn(`Undo ${this.rescue}`, 'blue', 'undo', () => this.rescueBack()));
-      btns.push(btn('Restart', '', 'restart', () => this.restart()));
+      // the free way out: straight back to the last position that can still be finished. If that
+      // takes back a move that opened a wrap, say what it costs (and that Restart doesn't)
+      const peek = this.cap === 3 && this.history.slice(-this.rescue).some((h) => h.rev);
+      if (this.rescue < this.history.length) btns.push(btn(`Undo ${this.rescue}${peek ? ' · 2★ max' : ''}`, 'blue', 'undo', () => this.rescueBack()));
+      btns.push(btn(peek ? 'Restart · 3★ ok' : 'Restart', '', 'restart', () => this.restart()));
     } else {
       btns.push(btn(this.undos > 0 ? `Undo (${this.undos})` : 'Undo (ad)', 'blue', 'undo', () => this.undo()));
       btns.push(btn('Restart', '', 'restart', () => this.restart()));
@@ -918,7 +930,9 @@ export class Game {
     const nav = this.nav;
     for (const b of document.querySelectorAll('#bn-btns button, #res-btns button')) b.disabled = true;
     // after a win only, never after a loss: from level 7, then every 4 wins and 3+ minutes apart
-    const due = this.levelN >= FIRST_AD_LEVEL && (this.app.winsSinceAd || 0) >= AD_EVERY_WINS && performance.now() - (this.app.lastAdAt || 0) >= AD_MIN_GAP_MS;
+    const wins = this.app.winsSinceAd || 0, since = performance.now() - (this.app.lastAdAt || 0);
+    const quick = performance.now() - (this.startedAt || 0) < AD_QUICK_MS; // a fast level: keep the flow going
+    const due = this.levelN >= FIRST_AD_LEVEL && !quick && since >= AD_MIN_GAP_MS && (wins >= AD_EVERY_WINS || (wins >= 3 && since >= AD_MAX_GAP_MS));
     if (due) {
       this.app.adPending = true;
       try {
