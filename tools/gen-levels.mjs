@@ -35,7 +35,7 @@ PLAN.forEach((params, idx) => {
   if (!params) lv = level1();
   else {
     const { pct, ...deal } = params;
-    lv = pickLevel(deal, { baseSeed: 1000 * n + 17, tries: 40, pct, exact: true, minOpt: n <= 3 ? 3 : 6, slack: slackFor(n) });
+    lv = pickLevel(deal, { baseSeed: 1000 * n + 17, tries: 40, pct, exact: true, minOpt: n <= 3 ? 3 : n <= 6 ? 6 : 8, slack: slackFor(n) });
     if (!lv) throw new Error(`level ${n}: no solvable candidate, change its plan`);
   }
   if (!lv.optimal) throw new Error(`level ${n}: solution not proven optimal`);

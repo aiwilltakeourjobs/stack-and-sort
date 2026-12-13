@@ -172,6 +172,13 @@ app.adHooks = {
   },
 };
 
+app.lastAdAt = 0; // page start counts: no midgame ad in the first 3 minutes
+app.winsSinceAd = 0;
+app.adWatched = () => {
+  app.lastAdAt = performance.now();
+  app.winsSinceAd = 0;
+};
+
 Object.assign(app, { show, go, area, refit, layoutNow, placeTips, toast, syncGameplay, applyTheme, syncSoundButtons });
 app.modal = (kind, data) => app.screens.modal(kind, data);
 

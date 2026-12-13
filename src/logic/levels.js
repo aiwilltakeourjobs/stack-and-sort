@@ -17,9 +17,18 @@ export function getLevel(n) {
   return cache.get(n);
 }
 
-/** Today's key, in UTC so everyone shares one daily puzzle. */
+/** Today's key: the player's own calendar date (everyone gets the same puzzle on the same date). */
 export function todayKey(d = new Date()) {
-  return d.toISOString().slice(0, 10);
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+/** The mechanics a puzzle uses: 'tag', 'hidden', 'lock', 'belt', 'cubby'. */
+export function mechanicsOf(lv) {
+  const out = new Set();
+  for (const s of lv.specs) if (s.kind !== 'shelf') out.add(s.kind);
+  if (lv.hidden && lv.hidden.some((h) => h.some(Boolean))) out.add('hidden');
+  return out;
 }
 
 /** The daily puzzle for a date key (YYYY-MM-DD). */
@@ -37,10 +46,10 @@ export function mixed(seed, pct) {
   for (let attempt = 0; attempt < 20; attempt++) {
     const r = rng(seed + attempt * 104729);
     const types = 5 + randInt(r, 3);
-    const p = { K: 4, types, filled: types, empty: 1 + randInt(r, 2), tags: 0, locks: 0, cubbies: [], belt: 0, hidden: 'none' };
+    const p = { K: 4, types, filled: types, empty: 1 + randInt(r, 2), tags: 0, tagFilled: 0, locks: 0, cubbies: [], belt: 0, hidden: 'none' };
     const mechs = ['tag', 'hidden', 'lock', 'belt', 'cubby'];
     const picks = new Set([mechs[randInt(r, 5)], mechs[randInt(r, 5)]]);
-    if (picks.has('tag')) p.tags = 1;
+    if (picks.has('tag')) p.tagFilled = 1;
     if (picks.has('hidden')) p.hidden = r() < 0.5 ? 'some' : 'all';
     if (picks.has('lock')) p.locks = 1;
     if (picks.has('belt')) {

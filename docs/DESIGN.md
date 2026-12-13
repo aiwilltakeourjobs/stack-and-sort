@@ -53,33 +53,36 @@ The CrazyGames "Sorting" tag holds about 59 games (checked 2026-12-12). The big 
 6. **Helpers:**
    - **Undo:** 3 per level, and an undo gives the move back. A rewarded ad gives +3 undos.
    - **Restart:** always free.
-   - **Hint:** the solver's next best move from where you are. Free on levels 1–5 and the daily puzzle (once), then by rewarded ad.
+   - **Hint:** the solver's next best move, shown by glowing the source bay gold and the target green with an arc between them. Free on levels 1–5 and once on the daily. After that a rewarded ad buys a 3-move walk-through: each move is shown after you make the last one.
 7. **Out of moves** or **stuck** (no legal move): a banner offers Undo, Restart, or +5 moves for a rewarded ad (once per level attempt).
 
 Drag-and-drop works too: press on a spot, release over another. Keyboard: 1–9 and 0 pick spots, U undo, R restart, H hint, Esc pause.
 
 ## 3. Mechanics and progression
 
-60 main levels in 6 chapters, then endless **bonus levels** (61+), dealt from a seed with every mechanic mixed.
+60 main levels in 7 chapters, then endless **bonus levels** (61+), dealt from a seed with every mechanic mixed. *(Round 1 testers: the curve was flat for ~20 levels and new mechanics came too late, so chapters were shortened and budgets tightened.)*
 
 | Ch | Levels | Name | New mechanic |
 |---|---|---|---|
-| 1 | 1–10 | Tidy Up | Plain shelves. L1 is hand-made (2 kinds, 3 moves). From L2 the stack size is 3, then 4 |
-| 2 | 11–20 | Labels | A **labelled shelf** only takes the kind on its label. It is not a free parking spot |
-| 3 | 21–30 | Mystery Wraps | **Wrapped items** show what they are when they reach the top. Some levels wrap the lower half, later levels wrap everything but the top |
-| 4 | 31–40 | Padlocks | A **padlocked shelf** opens when you finish a stack of the kind on its lock. You choose which stack to finish first |
-| 5 | 41–50 | Conveyor | A **belt** of new items. You can take the front item off, but nothing goes back on |
-| 6 | 51–60 | Cubbies | **Cubbies** park 1–2 items. They never count as a stack |
+| 1 | 1–6 | Tidy Up | Plain shelves. L1 is hand-made (2 kinds, 3 moves), L2–3 use stacks of 3, then 4. The climb starts at once: L4–6 have one free shelf |
+| 2 | 7–14 | Labels | A **labelled shelf** only takes its own kind. Labels sit on shelves that start **full of other pieces**, which must be cleared first, or replace a free shelf: a label never adds room |
+| 3 | 15–22 | Mystery Wraps | **Wrapped pieces** show what they are when they reach the top. Some levels wrap the lower half, later levels wrap everything but the top |
+| 4 | 23–30 | Padlocks | A **padlocked shelf** opens when you finish a stack of the kind on its lock. You choose which stack to finish first |
+| 5 | 31–38 | Conveyor | A **belt** of new pieces. You can take the front one off, but nothing goes back on |
+| 6 | 39–46 | Cubbies | **Cubbies**, small slots trimmed in yellow, park 1–2 pieces. They never count as a stack |
+| 7 | 47–60 | Workshop | Everything mixed, up to 8 kinds |
 | — | 61+ | Bonus | Two mechanics mixed, 5–7 kinds |
 
-Each chapter opens with a one-line intro card when its first level starts ("A padlocked shelf opens when…"), and its first level is the easiest of the chapter.
+The first twist arrives at level 7, then a new mechanic every 8 levels (tests check both). Each chapter opens with a one-line intro card, and its first level is the easiest of the chapter.
 
-**Daily puzzle:** one mixed puzzle per UTC day, the same for everyone (seeded by the date). It has a streak counter and its own stars. It unlocks after level 5, so the first minute is about learning.
+**Teaching by doing:** the L1 hand and tips teach "same kind or an empty spot"; L2 says "a run of the same kind moves together, as one move"; the first two times a run only partly fits, a tip says so.
 
-**Star rating** (whole numbers, shown before you start as "★★★ in ≤ 12 · limit 20"):
+**Daily puzzle:** one mixed puzzle per calendar day (the player's own date), the same for everyone on that date. It has a streak counter and its own stars, and unlocks after level 5. If it uses a mechanic the player hasn't met yet, its intro card comes first ("New in today's puzzle"). The finish screen offers Copy result, Home and the next level.
+
+**Star rating** (whole numbers):
 - 3★: at most `fewest + 8%` moves (+20% on wrapped levels, where you can't see everything)
 - 2★: halfway between the 3★ par and the limit
-- 1★: within the move limit, which is `fewest + max(3, ⌈fewest × slack⌉)`. The slack is 100% on L1–3, then falls from 65% to 38% through each chapter (+25% when wrapped)
+- 1★: within the move limit, `fewest + max(3, ⌈fewest × slack⌉)`. The slack is 100% / 70% / 55% on L1–3, then +40% at each chapter's start, down to +18% at its end (+15% when wrapped). Tested: from L4 the limit is at most +45% over the fewest (+60% when wrapped)
 
 **Shelf themes (cosmetic, unlocked by total stars):** Clay (0★), Glaze (glossy ceramic, 25★), Toy Wood (60★), Felt (100★), Stone (140★), Night Kiln (dark room with glowing emblems, 170★ of 180). Each theme changes the pieces' finish (roughness, saturation), the shelf wood, the wall and the floor. The emblems stay the same, so every theme can be told apart without colour.
 
@@ -112,7 +115,7 @@ Everything lives in `src/logic/`, with no Three.js, DOM or SDK imports, and is t
 
 ## 6. Difficulty curve
 
-Generated numbers are in `docs/LEVELS.md`. The fewest moves rise from 3 (L1) to about 20–24 at the end of each chapter. Within a chapter the percentile is a sawtooth: easy at x1, hard at x5, then dip, then hardest at x10. The move-limit slack tightens through each chapter and resets at the next mechanic. Levels 1–3 have trap rates ≤ 30%, and at least one level in 4–10 traps most casual playthroughs. Both are checked by tests.
+Generated numbers are in `docs/LEVELS.md`. The fewest moves rise from 3 (L1) to 16 by L6, about 20 by the end of Labels, and 24–27 in the Workshop. Within a chapter the difficulty percentile climbs to the chapter's last level, the hardest. The move-limit slack tightens through each chapter and resets at the next mechanic. Levels 1–3 have trap rates ≤ 30%, and at least one level in 4–10 traps most casual playthroughs. Tests check both.
 
 ## 7. Screens and layout
 
@@ -134,8 +137,8 @@ Generated numbers are in `docs/LEVELS.md`. The fewest moves rise from 3 (L1) to 
 | loadingStart/Stop | around the audio and font loads in `boot()` |
 | gameplayStart | while a level is in play with no sheet open and no ad running (`syncGameplay()` in main.js): level start, after an intro card or pause sheet closes, after +5 moves, after an undo out of a lose banner |
 | gameplayStop | win, lose and stuck banners, pause, menu, levels, themes |
-| midgame ad | on **Next** after a win, from level 4. Never after a loss or on Retry. 3-min cooldown in cg.js |
-| rewarded ad | +5 moves (out of moves, once per attempt), +3 undos, hint (from level 6) |
+| midgame ad | on **Next** after a win, from level 7, then at most once every 4 wins, never within 3 minutes of the last ad of any kind (or of page load). Never after a loss or on Retry. Plus the 3-min cooldown in cg.js |
+| rewarded ad | +5 moves (out of moves, once per attempt), +3 undos, a 3-move hint (from level 6) |
 | happytime | finishing a chapter, and a daily 3★ |
 | reportProgress | % of the 60 main levels with ≥ 1★ |
 | setContext | `{ level }` |

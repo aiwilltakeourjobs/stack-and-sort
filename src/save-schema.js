@@ -13,6 +13,9 @@ export function fresh() {
     theme: 'clay',
     settings: { sfx: true, music: true },
     seenIntro: 0, // highest chapter whose intro card was shown
+    seenDaily: [], // chapters whose mechanic was introduced by a daily puzzle
+    taught: 0, // times the "only part of the run fit" tip was shown
+    a11y: { cb: false, contrast: false, still: false }, // colour-blind labels, high contrast, reduced motion
     run: null, // the level in progress: { id, moves: [[i, j], ...], undos, extra, hints }
   };
 }
@@ -41,6 +44,9 @@ export function sanitize(raw) {
     if (typeof raw.settings.music === 'boolean') s.settings.music = raw.settings.music;
   }
   if (Number.isInteger(raw.seenIntro)) s.seenIntro = raw.seenIntro;
+  if (Array.isArray(raw.seenDaily)) s.seenDaily = raw.seenDaily.filter(Number.isInteger).slice(0, 10);
+  if (Number.isInteger(raw.taught)) s.taught = raw.taught;
+  if (isObj(raw.a11y)) for (const k of ['cb', 'contrast', 'still']) if (typeof raw.a11y[k] === 'boolean') s.a11y[k] = raw.a11y[k];
   if (isObj(raw.run) && typeof raw.run.id === 'string' && Array.isArray(raw.run.moves)) {
     const moves = raw.run.moves.filter((m) => Array.isArray(m) && m.length === 2 && m.every(Number.isInteger));
     s.run = {

@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import { applyMove, cloneStacks, isSolved, isStuck, legalMoves, moveCount, revealTops, topRun } from '../src/logic/rules.js';
 import { solve, quickSolve, heuristic } from '../src/logic/solver.js';
 import { deal, limitsFor, starsFor, hideItems } from '../src/logic/generator.js';
-import { getLevel, getDaily, MAIN_LEVELS } from '../src/logic/levels.js';
+import { getLevel, getDaily, MAIN_LEVELS, mechanicsOf } from '../src/logic/levels.js';
+import { CHAPTERS, PLAN, chapterOf } from '../src/logic/plan.js';
 import LEVELS from '../src/logic/levels-data.js';
 import { rng, shuffle } from '../src/logic/rng.js';
 
@@ -149,12 +150,40 @@ test('the solver reports a dead position as unsolvable', () => {
 });
 
 // ---------------------------------------------------------------- levels
-test('there are 60 main levels, numbered 1-60, in 6 chapters', () => {
+test('there are 60 main levels, numbered 1-60, in 7 chapters that tile them', () => {
   assert.equal(MAIN_LEVELS, 60);
+  assert.equal(CHAPTERS[0].from, 1);
+  assert.equal(CHAPTERS.at(-1).to, 60);
+  CHAPTERS.forEach((c, k) => k && assert.equal(c.from, CHAPTERS[k - 1].to + 1));
   LEVELS.forEach((lv, i) => {
     assert.equal(lv.n, i + 1);
-    assert.equal(lv.ch, Math.floor(i / 10) + 1);
+    assert.equal(lv.ch, chapterOf(i + 1).id);
   });
+});
+
+test('new mechanics arrive early: the first twist by level 10, then one every 8 levels or sooner', () => {
+  const firsts = CHAPTERS.filter((c) => c.mechanic && c.mechanic !== 'mix').map((c) => c.from);
+  assert.ok(firsts[0] <= 10, `first twist at ${firsts[0]}`);
+  firsts.forEach((f, k) => k && assert.ok(f - firsts[k - 1] <= 8, `gap before level ${f}`));
+});
+
+test('labels are a constraint: a labelled shelf never adds an extra empty spot', () => {
+  for (const lv of LEVELS) {
+    const plain = lv.specs.filter((s, i) => s.kind === 'shelf' && !lv.stacks[i].length).length;
+    const tagsEmpty = lv.specs.filter((s, i) => s.kind === 'tag' && !lv.stacks[i].length).length;
+    const plan = PLAN[lv.n - 1];
+    if (!plan) continue;
+    assert.equal(plain + tagsEmpty, plan.empty, `level ${lv.n}: free spots`);
+    // a label on a full shelf is never its own bottom piece's kind (it must be cleared first)
+    lv.specs.forEach((s, i) => s.kind === 'tag' && lv.stacks[i].length && assert.notEqual(lv.stacks[i][0], s.tag, `level ${lv.n} spot ${i}`));
+  }
+});
+
+test('the move budget gets tight early: from level 4, at most +45% over the fewest moves (more only when wrapped)', () => {
+  for (const lv of LEVELS.slice(3)) {
+    const cap = Math.max(lv.opt + 3, Math.ceil(lv.opt * (lv.hidden ? 1.6 : 1.45)));
+    assert.ok(lv.limit <= cap, `level ${lv.n}: limit ${lv.limit} for ${lv.opt}`);
+  }
 });
 
 test('every main level is solvable in exactly its stated fewest moves', () => {
@@ -196,10 +225,11 @@ test('the first minute is easy: level 1 is 3 moves, levels 1-3 rarely trap anyon
   assert.ok(LEVELS.slice(3, 10).some((lv) => lv.trap >= 0.5));
 });
 
-test('each chapter introduces its mechanic in its first level', () => {
-  const has = { 2: (l) => l.specs.some((s) => s.kind === 'tag'), 3: (l) => !!l.hidden, 4: (l) => l.specs.some((s) => s.kind === 'lock'), 5: (l) => l.specs.some((s) => s.kind === 'belt'), 6: (l) => l.specs.some((s) => s.kind === 'cubby') };
-  for (const [ch, fn] of Object.entries(has)) assert.ok(fn(LEVELS[(ch - 1) * 10]), `chapter ${ch}`);
-  assert.ok(LEVELS.slice(0, 10).every((l) => l.specs.every((s) => s.kind === 'shelf') && !l.hidden));
+test('each chapter introduces its mechanic in its first level, and nothing appears before its chapter', () => {
+  for (const c of CHAPTERS.filter((c) => c.mechanic && c.mechanic !== 'mix')) {
+    assert.ok(mechanicsOf(LEVELS[c.from - 1]).has(c.mechanic), `chapter ${c.id}`);
+    for (const lv of LEVELS.slice(0, c.from - 1)) assert.ok(!mechanicsOf(lv).has(c.mechanic), `level ${lv.n} uses ${c.mechanic} early`);
+  }
 });
 
 test('the daily puzzle is the same for everyone, solvable and quick to make (400 days)', () => {

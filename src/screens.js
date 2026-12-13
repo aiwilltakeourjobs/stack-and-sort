@@ -45,15 +45,15 @@ export function createScreens(app) {
     body.replaceChildren();
     let curEl = null;
     for (const ch of CHAPTERS) {
-      const first = (ch.id - 1) * 10 + 1;
+      const first = ch.from, count = ch.to - ch.from + 1;
       let got = 0;
-      for (let n = first; n < first + 10; n++) got += starsOf(s, n);
+      for (let n = first; n < first + count; n++) got += starsOf(s, n);
       const sec = document.createElement('div');
       sec.className = 'chapter';
-      sec.innerHTML = `<h3>${ch.id}. ${ch.name} <small>${got} / 30 stars</small></h3><p>${ch.intro}</p>`;
+      sec.innerHTML = `<h3>${ch.id}. ${ch.name} <small>${got} / ${count * 3} stars</small></h3><p>${ch.intro}</p>`;
       const grid = document.createElement('div');
       grid.className = 'lv-grid';
-      for (let n = first; n < first + 10; n++) {
+      for (let n = first; n < first + count; n++) {
         const b = document.createElement('button');
         const open = isOpen(s, n);
         const st = starsOf(s, n);
@@ -178,13 +178,18 @@ export function createScreens(app) {
     } else if (kind === 'settings') {
       parts.push(el('h2', '', 'Settings'), ...toggles(), btn('Done', 'gold', 'check', () => close()));
     } else if (kind === 'intro') {
-      const ch = data.chapter;
-      parts.push(el('p', 'kicker', `Chapter ${ch.id} · new`), el('h2', '', ch.name), el('p', '', ch.intro));
-      parts.push(el('div', 'demo', introDemo(ch.mechanic)));
+      const list = data.chapters || [data.chapter];
+      if (data.daily) {
+        parts.push(el('p', 'kicker', "New in today's puzzle"), el('h2', '', list.map((c) => c.name).join(' & ')));
+        for (const c of list) parts.push(el('div', 'demo', introDemo(c.mechanic)), el('p', '', c.intro));
+      } else {
+        const ch = list[0];
+        parts.push(el('p', 'kicker', `Chapter ${ch.id} · new`), el('h2', '', ch.name), el('p', '', ch.intro));
+        parts.push(el('div', 'demo', introDemo(ch.mechanic)));
+      }
       parts.push(btn('Got it', 'gold big', 'check', () => close()));
     } else if (kind === 'ad') {
-      const why = { undo: "You've used your free undos for this level.", hint: 'Hints are free on the first five levels.', moves: 'Keep this attempt going with a few extra moves.' }[data.kind];
-      parts.push(el('h2', '', `Watch a short ad for ${data.label}?`), el('p', '', why));
+      parts.push(el('h2', '', `Watch a short ad for ${data.label.replace(/ (\S+)$/, '&nbsp;$1')}?`), el('p', '', data.why));
       const row = el('div', 'row', '');
       row.append(btn('No thanks', '', null, () => close()), btn('Watch ad', 'green', 'ad', () => close(data.onWatch)));
       parts.push(row);
