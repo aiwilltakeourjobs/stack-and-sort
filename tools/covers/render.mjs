@@ -3,6 +3,7 @@
 // contact sheet. Starts its own Vite server for the page and stops it when done.
 //
 //   node tools/covers/render.mjs [--out DIR] [--only A,B] [--chrome PATH]
+//   node tools/covers/render.mjs --only F      the chosen cover (C, refined): cover-final-<w>x<h>.png
 //
 // Default output: ../submission/stack-and-sort/covers/ (beside the repo). Headless Chrome runs
 // muted with a throwaway profile; the cover page has no sound anyway.
@@ -87,28 +88,34 @@ try {
   const made = [];
   for (const c of ONLY) {
     for (const s of SIZES) {
-      const file = path.join(OUT, `cover-${c}-${s.name}-${s.w}x${s.h}.png`);
+      const file = path.join(OUT, c === 'F' ? `cover-final-${s.w}x${s.h}.png` : `cover-${c}-${s.name}-${s.w}x${s.h}.png`);
       await shoot(`${base}/tools/covers/index.html?c=${c}`, s.w, s.h, file);
       made.push({ c, s, file });
     }
   }
-  // contact sheet: every concept in a row, plus each landscape at ~200 px wide (thumbnail check)
-  const all = fs.readdirSync(OUT).filter((f) => /^cover-[A-Z]-/.test(f));
-  const concepts = [...new Set(all.map((f) => f.split('-')[1]))].sort();
-  const rows = concepts.map((c) => {
-    const img = (n) => all.find((f) => f.startsWith(`cover-${c}-${n}`));
-    return `<div class="row"><div class="lab">${c}</div>
+  // contact sheet: each cover in a row at all three sizes, plus the landscape at ~200 px wide (thumbnail check)
+  const row = (lab, img) => `<div class="row"><div class="lab">${lab}</div>
       <img src="${img('landscape')}" style="height:300px"><img src="${img('portrait')}" style="height:300px"><img src="${img('square')}" style="height:300px">
       <div class="small"><img src="${img('landscape')}" style="width:200px"><img src="${img('square')}" style="width:120px"></div></div>`;
-  });
-  const sheet = path.join(OUT, 'contact-sheet.html');
-  fs.writeFileSync(sheet, `<!doctype html><meta charset="utf-8"><style>
+  const sheet = async (rows, png) => {
+    const html = path.join(OUT, 'contact-sheet.html');
+    fs.writeFileSync(html, `<!doctype html><meta charset="utf-8"><style>
     body{margin:0;padding:24px;background:#222;font:600 28px system-ui;color:#eee}
     .row{display:flex;gap:18px;align-items:center;margin-bottom:22px}.lab{width:36px}
     .small{display:flex;flex-direction:column;gap:10px;align-items:flex-start}
     img{display:block;border-radius:6px}</style>${rows.join('')}`);
-  await shoot(`file://${sheet}`, 1940, 24 * 2 + concepts.length * 322, path.join(OUT, 'contact-sheet.png'), false);
-  fs.rmSync(sheet);
+    await shoot(`file://${html}`, 1940, 24 * 2 + rows.length * 322, path.join(OUT, png), false);
+    fs.rmSync(html);
+  };
+  if (ONLY.some((c) => c !== 'F')) {
+    const all = fs.readdirSync(OUT).filter((f) => /^cover-[A-E]-/.test(f));
+    const concepts = [...new Set(all.map((f) => f.split('-')[1]))].sort();
+    await sheet(concepts.map((c) => row(c, (n) => all.find((f) => f.startsWith(`cover-${c}-${n}`)))), 'contact-sheet.png');
+  }
+  if (ONLY.includes('F')) {
+    const size = { landscape: '1920x1080', portrait: '800x1200', square: '800x800' };
+    await sheet([row('', (n) => `cover-final-${size[n]}.png`)], 'cover-final-contact-sheet.png');
+  }
 } finally {
   ws.close();
   chrome.kill();

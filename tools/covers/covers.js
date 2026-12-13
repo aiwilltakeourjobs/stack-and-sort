@@ -1,6 +1,6 @@
 // Cover art drawn in code from the game's own 3D kit (world, shelf, pieces): no image files.
 //
-//   tools/covers/index.html?c=A|B|C    served by `npm run dev`; the page sizes itself to the window
+//   tools/covers/index.html?c=A|B|C|F  served by `npm run dev`; the page sizes itself to the window
 //   node tools/covers/render.mjs        renders every concept at 1920x1080, 800x1200 and 800x800
 //
 // The title is the only text. The top-left corner stays clear for CrazyGames' "New" badge.
@@ -17,7 +17,7 @@ const theme = themeById(P.get('theme') || 'clay');
 
 // ---------------------------------------------------------------- title card
 const title = document.getElementById('title');
-const font = fmt === 'land' ? H * 0.15 : fmt === 'port' ? W * 0.15 : W * 0.125;
+const font = fmt === 'land' ? H * 0.15 : fmt === 'port' ? W * 0.15 : W * (concept === 'F' ? 0.11 : 0.125);
 Object.assign(title.style, { fontSize: `${font}px` });
 title.style.setProperty('--bw', `${Math.round(font * 0.06)}px`);
 title.style.setProperty('--br', `${Math.round(font * 0.16)}px`);
@@ -207,7 +207,80 @@ const scenes = {
     box.min.y = -0.9;
     world.frame(box, area);
   },
+  // F (final, from C): cropped in on a tower caught mid-collapse, its top pieces flying off on
+  // motion arcs, and a gap on the shelf behind where they belong
+  F() {
+    const specs = shelfSpecs(4, 4);
+    const gap = 2; // the star bay: one star in, three to go
+    const stacks = [[3, 3, 3, 3], [0, 0, 0, 0], [2], [1, 1, 1, 1]];
+    const lv = level(specs, stacks, 4);
+    const area = shelfArea();
+    board.build(lv, stacks, null, { ...area, h: area.w / 3.2 });
+    board.showTargets([gap]);
+    const sp = board.geo.spots;
+    const z = 2.2;
+    const x0 = sp[1].x - 0.15;
+    // the part still standing, leaning harder towards the top
+    const base = [
+      [4, 0, 0, -0.08], [1, 0.04, 0.02, 0.1], [6, 0.1, 0.05, -0.06], [0, 0.18, 0.09, 0.12],
+      [7, 0.29, 0.14, -0.04], [5, 0.43, 0.2, 0.14], [3, 0.6, 0.27, -0.1],
+    ];
+    let y = IH / 2;
+    for (const [kind, dx, rz, ry] of base) {
+      const p = piece(kind);
+      p.position.set(x0 + dx, y, z);
+      p.rotation.set(0, ry, rz);
+      y += IH * 0.98 + Math.abs(rz) * 0.3;
+    }
+    const topX = x0 + 0.7, topY = y;
+    // the top breaking off: one piece tipping over, two more flying towards the gap on motion arcs
+    const land = fmt === 'land', up = land ? 0 : -0.25; // portrait and square: a flatter arc, so the tower can be bigger
+    const flyers = [
+      { kind: 2, to: [topX + 0.15, topY + 0.22], rot: [0.1, 0.25, -0.45] },
+      { kind: 0, to: [topX + 1.3, topY + 0.85 + up], rot: [-0.2, 0.3, -1.05], dir: [1, 0.1], bend: 0.12, len: 0.75 },
+      { kind: 2, to: [topX + 2.35, topY - 0.45 + up * 0.4], rot: [0.25, 0.5, -1.75], dir: [0.75, -0.65], bend: -0.15, len: 0.55 },
+    ];
+    for (const f of flyers) {
+      const p = piece(f.kind);
+      p.position.set(f.to[0], f.to[1], z + 0.15);
+      p.rotation.set(...f.rot);
+      if (f.dir) motionArc(p.position, new THREE.Vector2(...f.dir).normalize(), f.bend, f.len);
+    }
+    // crop in tight: the tower fills most of the height, with room on its right for the flying pieces
+    // (portrait and square are cropped harder at the sides and sit right on top of the title)
+    const box = new THREE.Box3(new THREE.Vector3(x0 - (land ? 0.75 : 0.5), land ? -0.15 : -0.05, z - 0.5), new THREE.Vector3(topX + (land ? 2.85 : 2.55), topY + 1.3 + up, z + 0.5));
+    world.frame(box, land ? area : { ...area, y: H * 0.05, h: T.top - H * 0.065 });
+  },
 };
+
+/** Three short tapered white swooshes trailing a flying piece (moving along dir), drawn behind it. */
+function motionArc(at, dir, bend, len = 0.75) {
+  const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false });
+  const back = (d) => new THREE.Vector3(at.x - dir.x * d, at.y - dir.y * d, at.z);
+  const a = back(len + 0.48), b = back(0.48);
+  const perp = new THREE.Vector3(-dir.y, dir.x, 0);
+  const mid = new THREE.Vector3().lerpVectors(a, b, 0.5).addScaledVector(perp, bend);
+  const curve = new THREE.QuadraticBezierCurve3(a, mid, b);
+  for (const [off, w] of [[0.14, 0.032], [0, 0.048], [-0.14, 0.032]]) {
+    const N = 40, t0 = Math.abs(off) > 0 ? 0.2 : 0, t1 = 1;
+    const pos = [];
+    for (let k = 0; k <= N; k++) {
+      const t = t0 + ((t1 - t0) * k) / N;
+      const p = curve.getPoint(t);
+      const tan = curve.getTangent(t);
+      const n = new THREE.Vector3(-tan.y, tan.x, 0).normalize();
+      const half = w * Math.sin(Math.PI * (0.03 + 0.5 * (k / N))); // a thin tail, full width at the piece
+      const c = p.clone().addScaledVector(n, off);
+      pos.push(...c.clone().addScaledVector(n, half).toArray(), ...c.clone().addScaledVector(n, -half).toArray());
+    }
+    const idx = [];
+    for (let k = 0; k < N; k++) idx.push(2 * k, 2 * k + 1, 2 * k + 2, 2 * k + 1, 2 * k + 3, 2 * k + 2);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setIndex(idx);
+    world.scene.add(new THREE.Mesh(g, mat));
+  }
+}
 (scenes[concept] || scenes.A)();
 
 world.start();
