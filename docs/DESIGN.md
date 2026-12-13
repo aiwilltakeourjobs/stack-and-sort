@@ -1,4 +1,4 @@
-# Stack & Sort (working title): design
+# Can You Sort It? (working title Stack & Sort): design
 
 A calm sorting puzzle for CrazyGames. Tidy messy shelves by stacking matching items. There is no timer. Each level has a move limit, and the stars depend on how few moves you use. **Three.js 3D** (0.187, from the template's Three starter) with an HTML/CSS overlay, and `src/cg.js` (CrazyGames SDK v3).
 
@@ -34,7 +34,7 @@ The CrazyGames "Sorting" tag holds about 59 games (checked 2026-12-12). The big 
 
 **What players complain about** (in reviews of similar mobile "goods sort" apps): timers are the real difficulty, there are too many ads, and hidden items make levels unwinnable.
 
-**How Stack & Sort is different:**
+**How Can You Sort It? is different:**
 1. **No timer. A visible move budget, and stars for efficiency.** Every level is proven solvable by an optimal solver, so the move limit is honest (always at least 3 moves of slack, often more) and 3★ means "close to the true fewest moves". None of the shelf games above does this.
 2. **Items you can tell apart without colour.** Every kind has its own colour *and* its own emblem (heart, star, leaf, moon...), so the game works for colour-blind players. Ball, water and nut sorts rely on colour alone.
 3. **A new shelf mechanic every 10 levels:** labels, mystery wraps, padlocks, conveyor, cubbies. The others mostly add colours and tubes.
@@ -197,7 +197,7 @@ The sounds come from Kenney packs already downloaded (with approval) for our ear
 
 ## 10. Open questions (defaults in bold, already applied)
 
-1. **Title.** "Stack & Sort" is free on CrazyGames but generic, and close to "Stack & Shop". **Default: keep the working title.** "Neat Shelves" is the cleanest alternative found (no game uses it anywhere); the user names it.
+1. **Title.** **Decided: "Can You Sort It?"** (replacing the working title "Stack & Sort", which was generic and close to "Stack & Shop"). "Neat Shelves" is the cleanest alternative found (no game uses it anywhere); the user names it.
 2. **Group moves or one item per move?** **Default: group** (the whole matching top run). There's less tedium, and moves mean decisions.
 3. **Undo limit?** **Default: 5 free per attempt, +1 back per finished stack (max 9), +3 for a rewarded ad.** Unlimited free undo would make the move limit meaningless.
 4. **Fail state:** **out of moves gives a banner with Undo / Restart / +5 moves (ad).** The game doesn't punish you; there are no lives or energy.

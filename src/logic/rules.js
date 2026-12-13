@@ -1,4 +1,4 @@
-// The rules of Stack & Sort, with no Phaser and no SDK, so the solver, the generator, the
+// The rules of Can You Sort It?, with no Phaser and no SDK, so the solver, the generator, the
 // tests and the game all share one copy.
 //
 // A puzzle is a row of spots. Each spot holds a stack of items (bottom -> top). Kinds:

@@ -474,10 +474,18 @@ body.side #bn-btns {
   justify-content: center;
   gap: 0.18em;
 }
+.logo {
+  flex-wrap: wrap; /* "Can You / Sort It?" breaks onto two lines where it must */
+  text-align: center;
+}
 .logo em {
   font-style: normal;
-  font-weight: 400;
+  font-weight: 700;
   color: var(--terra);
+  white-space: nowrap;
+}
+.logo span {
+  white-space: nowrap;
 }
 .sub {
   margin: 0;

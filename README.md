@@ -1,4 +1,6 @@
-# Stack & Sort (working title)
+# Can You Sort It?
+
+(Working title was Stack & Sort; the repo keeps the slug `stack-and-sort`.)
 
 A calm 3D shelf-sorting puzzle for CrazyGames: lift clay pieces onto a birch shelf, stack matching kinds, and finish each level in as few moves as you can. 60 levels in 6 chapters (labels, mystery wraps, padlocks, conveyor, cubbies), endless bonus levels, a daily puzzle, star ratings and six unlockable shelf themes. Three.js 0.187 with an HTML/CSS overlay, plus `src/cg.js` (CrazyGames SDK v3). Art direction "Clay Atelier" and design: [docs/DESIGN.md](docs/DESIGN.md). Levels: [docs/LEVELS.md](docs/LEVELS.md).
 
@@ -7,7 +9,7 @@ npm install
 npm test             # rules, solver, every level, daily/bonus generator, save schema
 npm run dev          # http://127.0.0.1:8080 (SDK local mode, demo ads); add ?muteAudio=true for silence
 npm run levels       # regenerate src/logic/levels-data.js + docs/LEVELS.md (changes the levels!)
-npm run build        # dist/ + release/stack-and-sort-<version>.zip, with the upload checks
+npm run build        # dist/ + release/can-you-sort-it-<version>.zip, with the upload checks
 python3 -m http.server 8103 --bind 127.0.0.1 --directory dist   # play the production build
 ```
 
