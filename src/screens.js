@@ -156,6 +156,7 @@ export function createScreens(app) {
       paint();
     });
     const music = btn('Music', 'toggle', null, () => {
+      if (isSiteMuted()) return app.toast('Sound is muted in the site settings.');
       toggleMusic();
       paint();
     });
@@ -163,8 +164,10 @@ export function createScreens(app) {
       const site = isSiteMuted();
       sound.classList.toggle('off', isMuted());
       sound.innerHTML = `${icon(isMuted() ? 'soundOff' : 'soundOn')}<span class="lab">Sound</span><b>${site ? 'OFF (site)' : isMuted() ? 'OFF' : 'ON'}</b>`;
-      music.classList.toggle('off', !musicOn());
-      music.innerHTML = `${icon('music')}<span class="lab">Music</span><b>${musicOn() ? 'ON' : 'OFF'}</b>`;
+      // the site's mute silences music too: say so instead of showing ON
+      const heard = musicOn() && !isMuted();
+      music.classList.toggle('off', !heard);
+      music.innerHTML = `${icon('music')}<span class="lab">Music</span><b>${site ? 'OFF (site)' : isMuted() ? 'OFF (sound off)' : musicOn() ? 'ON' : 'OFF'}</b>`;
       app.syncSoundButtons();
     };
     paint();
@@ -246,7 +249,11 @@ export function createScreens(app) {
       const k = pick('lock', 'key');
       return `${col(chip(k).repeat(4), 'stack')}${arrow}<span class="lockpic" style="color:${KIND_CSS[k]}">${icon('lock')}</span>`;
     }
-    if (mech === 'belt') return `${col(chip(kinds[0]))}<span class="arr back">${icon('back')}</span>${chip(kinds[1] ?? 1, 'small')}${chip(kinds[2] ?? 2, 'small')}${chip(kinds[3] ?? 3, 'small')}`;
+    if (mech === 'belt') {
+      // the front of the belt: two of a kind side by side come off together as one run
+      const a = kinds[0], b = kinds[1] ?? 1;
+      return `${col(chip(a).repeat(2), 'stack')}<span class="arr back">${icon('back')}</span><span class="beltpic">${chip(a, 'small')}${chip(a, 'small')}${chip(b, 'small')}</span>`;
+    }
     if (mech === 'cubby') return `<span class="cubbypic">${chip(kinds[0])}</span>`;
     return '';
   }

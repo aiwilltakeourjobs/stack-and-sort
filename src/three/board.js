@@ -544,16 +544,30 @@ export function createBoard(world) {
     const list = items[i].slice();
     const tok = ++animSeq;
     list.forEach((it) => (it.anim = tok));
-    const sparks = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.05), mats.ribbon, 10);
+    const NS = 18; // sparkles: a ring from the bow plus a few up the stack
+    const sparks = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.06), mats.ribbon, NS);
     sparks.visible = false;
     root.add(sparks);
-    await world.tween(260, (t) => {
-      band.scale.y = Math.max(0.01, t);
-      const k = Math.sin(t * Math.PI) * 0.08; // a little hug
-      list.forEach((it) => it.anim === tok && it.s.set(1 - k, 1, 1 - k * 0.5));
+    const y0 = list.map((it) => it.p.y);
+    const hop = opts.still ? 0 : IH * 0.55;
+    await world.tween(opts.still ? 160 : 380, (t) => {
+      band.scale.y = Math.max(0.01, Math.min(1, t * 1.4));
+      const k = Math.sin(t * Math.PI) * 0.08; // a little hug...
+      const up = Math.sin(Math.min(1, t * 1.25) * Math.PI) * hop; // ...and the whole stack bounces
+      list.forEach((it, n) => {
+        if (it.anim !== tok) return;
+        it.s.set(1 - k, 1 + k * 0.6, 1 - k * 0.5);
+        it.p.y = y0[n] + up * (1 + n * 0.12);
+      });
+      r.position.y = up; // the ribbon rides along
       write();
     }, ease.out);
-    list.forEach((it) => it.anim === tok && it.s.set(1, 1, 1));
+    list.forEach((it, n) => {
+      if (it.anim !== tok) return;
+      it.s.set(1, 1, 1);
+      it.p.y = y0[n];
+    });
+    r.position.y = 0;
     if (opts.still) {
       bow.scale.setScalar(1);
       root.remove(sparks);
@@ -566,11 +580,13 @@ export function createBoard(world) {
     await world.tween(420, (t) => {
       bow.scale.setScalar(Math.max(0.01, ease.back(Math.min(1, t * 1.6))));
       bow.rotation.z = Math.sin(t * Math.PI * 3) * 0.15 * (1 - t);
-      for (let k = 0; k < 10; k++) {
-        const a = (k / 10) * Math.PI * 2;
-        const d = 0.1 + t * 0.55;
-        const sc = Math.max(0.01, 1 - t);
-        m.makeRotationZ(a + t * 4).setPosition(c.x + Math.cos(a) * d, c.y + Math.sin(a) * d * 0.8 + 0.1, c.z + 0.05);
+      for (let k = 0; k < NS; k++) {
+        const ring = k < 10;
+        const a = ring ? (k / 10) * Math.PI * 2 : (k - 10) * 2.4;
+        const d = ring ? 0.1 + t * 0.6 : 0.5 + 0.1 * Math.sin(k);
+        const sc = Math.max(0.01, ring ? 1 - t : Math.sin(Math.min(1, t * 1.3) * Math.PI));
+        const yy = ring ? c.y + Math.sin(a) * d * 0.8 + 0.1 : geo.spots[i].base + ((k - 10) / 8) * items[i].length * IH + t * 0.3;
+        m.makeRotationZ(a + t * 4).setPosition(ring ? c.x + Math.cos(a) * d : geo.spots[i].x + Math.cos(a) * d, yy, c.z + 0.05);
         m.scale(new THREE.Vector3(sc, sc, sc));
         sparks.setMatrixAt(k, m);
       }

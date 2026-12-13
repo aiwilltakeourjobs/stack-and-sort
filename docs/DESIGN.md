@@ -53,7 +53,7 @@ The CrazyGames "Sorting" tag holds about 59 games (checked 2026-12-12). The big 
 6. **Helpers:**
    - **Undo:** 5 per attempt, reset by Restart, with no other refunds (so the count never jumps around). An undo gives the move back. A rewarded ad gives +3 undos. Undoing a move that opened a wrap caps that attempt at 2★ (you've peeked); a restart of a wrapped level shuffles its kinds, so every attempt is a fresh look.
    - **Restart:** always free.
-   - **Hint:** the solver's next best move, shown by glowing the source bay gold and the target green with an arc between them. Free on levels 1–5 and once on the daily. After that a rewarded ad buys a 3-move walk-through: each move is shown after you make the last one. A hint caps that attempt at 2★ (the third star greys out). The solver looks for the way on **before** any ad is offered; if a paid hint somehow has nothing to show, it is kept as a free one.
+   - **Hint:** the solver's next best move, shown by glowing the source bay gold and the target green with an arc between them. Free on levels 1–5 and once on the daily. After that a rewarded ad buys a 3-move walk-through: each move is shown after you make the last one. A free hint caps that attempt at 2★ (the third star greys out); a hint you watch an ad for never costs a star (tester round 3). The solver looks for the way on **before** any ad is offered; if a paid hint somehow has nothing to show, it is kept as a free one.
 7. **Stuck (checked for free after every move):** as soon as the board can no longer be finished, an amber bar slides into the dock: "Stuck · Undo N / Restart". Undo N goes straight back to the last position that can still be finished and costs no undos. Dead positions have tiny search spaces (a few hundred states at most), so the check takes a few ms.
 8. **Out of moves** (still winnable): Undo, Restart, or "Watch ad: +N moves", where N is at least 5 and always enough to finish from there (once per attempt).
 
@@ -118,7 +118,16 @@ Everything lives in `src/logic/`, with no Three.js, DOM or SDK imports, and is t
 
 Generated numbers are in `docs/LEVELS.md`. Tester round 2 found walls (L6, L7, L13, L14, L20, L26–30) and giveaways (L15–17, L23), so the curve is now set by a target stuck score per level (plan.js): each chapter opens gently with its new mechanic (about 0.4–0.6 dead ends per clear) and ends a notch harder than the last (1.2 for Tidy Up, rising to 2.6 at L60). Chapters 1–4 stay at 18 moves or fewer (most about 15: a one-coffee game); the brutal random deals are left to the optional bonus levels after 60. Labels now matter as goals (their kind must finish on them), and padlock levels get two free shelves. Tests check that every level is within 0.45 of its target, that nothing in L1–30 is above 2.0 or 18 moves, and that no level is more than 0.8 harder than the one before it in its chapter.
 
-Stars: 3★ is exactly the fewest moves (the results card's "fewest possible" and the 3★ target are the same number), except on wrapped levels, which allow the fewest + 20% because you can't see everything. 2★ is generous: about 60% of the way from there to the move limit.
+Tester round 3 found it too easy (3★ on 24 of 25 levels, even while wasting moves; padlocks never mattered before L29), so from L12 the targets climb faster (chapter ends at 2.0, 2.0, 2.2, 2.3, 2.3, then up to 2.9 at L60), and every padlock level has one free shelf and is **kept only if it can't be finished without its locked shelf** (`locksNeeded` in generator.js: an exhaustive search with that shelf removed must fail; with two padlocks, at least one must be needed). Levels that also have a cubby are the exception: the cubby's spare slot always gives the room back. The finished-colour order is the puzzle, as on the testers' favourite, old L29.
+
+Stars: 3★ is the fewest moves (+1 in chapter 1 while you learn). Wrapped levels allow a fair blind solve: +1 when some pieces are wrapped, +2 when everything below the top is. 2★ is generous: about 60% of the way from there to the move limit.
+
+## 6c. Look (tester round 3)
+
+- Clay, the default, now has contrast: a dusty-blue wall, a warm wood floor, darker bay interiors, and more saturated, softly shiny pieces, so stacks pop even as a thumbnail.
+- Emblems are 1.4× bigger (they were about 10 px on a phone).
+- Each finished stack bounces as its ribbon ties, with a ring of gold sparkles from the bow and a few up the stack.
+- The first theme, Glaze, unlocks at 10★ (was 25) and has a glazed-tile wall, clear-coat pieces and a lacquered shelf.
 
 ## 6a. Visible rules (tester round 2)
 
@@ -164,7 +173,7 @@ Taught with pictures, not paragraphs:
 | loadingStart/Stop | around the audio and font loads in `boot()` |
 | gameplayStart | while a level is in play with no sheet open and no ad running (`syncGameplay()` in main.js): level start, after an intro card or pause sheet closes, after +5 moves, after an undo out of a lose banner |
 | gameplayStop | win, lose and stuck banners, pause, menu, levels, themes |
-| midgame ad | on **Next** after a win, from level 7, then at most once every 4 wins, never within 3 minutes of the last ad of any kind (or of page load). Never after a loss or on Retry. Plus the 3-min cooldown in cg.js |
+| midgame ad | on **Next** after a win, from level 7: every 5 wins (or after 3+ wins once 8 minutes have passed), never within 4 minutes of the last ad of any kind (or of page load), and never right after a level that took under a minute. Never after a loss or on Retry. Plus the 3-min cooldown in cg.js |
 | rewarded ad | +5 moves (out of moves, once per attempt), +3 undos, a 3-move hint (from level 6) |
 | happytime | finishing a chapter, and a daily 3★ |
 | reportProgress | % of the 60 main levels with ≥ 1★ |
