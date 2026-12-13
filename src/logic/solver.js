@@ -1,4 +1,4 @@
-// A* solver for Stack & Sort puzzles. It proves a level can be solved, finds the fewest
+// A* solver for Can You Sort It? puzzles. It proves a level can be solved, finds the fewest
 // moves (which sets the move limit and the stars) and gives hints from any position.
 //
 // Heuristic (admissible, so plain A* returns an optimal solution):

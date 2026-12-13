@@ -3,7 +3,7 @@
 // gameplayStart/Stop: main.js syncs it from game.playing (on the game screen, no modal, not
 // over, no ad). Saves: the run (moves so far) after every move, so a reload resumes the level.
 import cg from '@cg';
-import { FREE_UNDOS, AD_UNDOS, AD_MOVES, FREE_HINT_UNTIL, HINT_MOVES, FIRST_AD_LEVEL, AD_EVERY_WINS, AD_MIN_GAP_MS, AD_MAX_GAP_MS, AD_QUICK_MS } from './config.js';
+import { TITLE, FREE_UNDOS, AD_UNDOS, AD_MOVES, FREE_HINT_UNTIL, HINT_MOVES, FIRST_AD_LEVEL, AD_EVERY_WINS, AD_MIN_GAP_MS, AD_MAX_GAP_MS, AD_QUICK_MS } from './config.js';
 import { applyMove, canTake, cloneStacks, completedTypes, isCompleteStack, isSolved, moveCount, revealTops, taggedKinds, topRun } from './logic/rules.js';
 import { quickSolve } from './logic/solver.js';
 import { starsFor, solvable } from './logic/generator.js';
@@ -908,7 +908,7 @@ export class Game {
   }
 
   copyDaily(button) {
-    const text = `Stack & Sort daily ${this.dateKey}: ${'★'.repeat(this.earned)}${'☆'.repeat(3 - this.earned)} in ${this.used} moves`;
+    const text = `${TITLE} daily ${this.dateKey}: ${'★'.repeat(this.earned)}${'☆'.repeat(3 - this.earned)} in ${this.used} moves`;
     const done = () => {
       button.querySelector('.lab').textContent = 'Copied!';
       this.app.toast(text, 2600);

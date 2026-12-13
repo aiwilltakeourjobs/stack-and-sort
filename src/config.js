@@ -1,6 +1,6 @@
 // Per-game settings.
-export const GAME_ID = 'stack-and-sort'; // namespaces the localStorage fallback
-export const TITLE = 'Stack & Sort';
+export const GAME_ID = 'stack-and-sort'; // namespaces the localStorage fallback (kept from the working title: saves stay)
+export const TITLE = 'Can You Sort It?';
 export const FONT = '"Space Grotesk", "Avenir Next", "Segoe UI", system-ui, sans-serif'; // bundled, see src/style.css
 
 export const FREE_UNDOS = 5; // per level attempt (restart gives them back; no other refunds, so the count never surprises)
