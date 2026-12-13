@@ -10,24 +10,26 @@ export const KINDS = [
   { name: 'leaf', color: 0x6fa36b },
   { name: 'star', color: 0xe3b23c },
   { name: 'moon', color: 0x5679b8 },
-  { name: 'flower', color: 0xe77fa6 },
+  { name: 'flower', color: 0xf2a2c0 }, // light pink: far from the heart's red in brightness too
   { name: 'diamond', color: 0x8b5ba6 },
   { name: 'drop', color: 0x3aa6a0 },
   { name: 'sun', color: 0xee8a3a },
 ];
 export const KIND_CSS = KINDS.map((k) => '#' + k.color.toString(16).padStart(6, '0'));
+/** Colour-blind palette (Okabe-Ito based), same kind order: heart, leaf, star, moon, flower, diamond, drop, sun. */
+export const CB_COLORS = [0xd55e00, 0x009e73, 0xf0e442, 0x0072b2, 0xcc79a7, 0x56b4e9, 0x3b3b46, 0xe69f00];
 
 /**
  * Shelf themes (unlocked by total stars). finish: how the items' material reads.
  * wall/floor/wood: the room and the shelf unit. All cosmetic.
  */
 export const THEMES = [
-  { id: 'clay', name: 'Clay', stars: 0, rough: 0.92, metal: 0, sat: 1, wall: 0xefe6d8, floor: 0xd9c9b0, wood: 0xe8d5b5, woodDark: 0xc9ad85, back: 0xd8c4a4, emblem: 0xfff6e6, glow: 0 },
-  { id: 'glaze', name: 'Glaze', stars: 25, rough: 0.28, metal: 0, sat: 1.05, wall: 0xe4ece9, floor: 0xb9cbc6, wood: 0xf5f3ee, woodDark: 0xc9cfcc, back: 0xd5dfdc, emblem: 0xffffff, glow: 0 },
-  { id: 'wood', name: 'Toy Wood', stars: 60, rough: 0.7, metal: 0, sat: 0.85, wall: 0xdce9d5, floor: 0xb08d63, wood: 0xc99c6a, woodDark: 0x9a7048, back: 0xb98f62, emblem: 0xf7ecd8, glow: 0 },
-  { id: 'felt', name: 'Felt', stars: 100, rough: 1, metal: 0, sat: 0.8, wall: 0xf0dcdc, floor: 0xc9a7a3, wood: 0xeadad2, woodDark: 0xbfa59b, back: 0xd9c0b8, emblem: 0xfff3ee, glow: 0 },
-  { id: 'stone', name: 'Stone', stars: 140, rough: 0.55, metal: 0.05, sat: 0.6, wall: 0xd7d9de, floor: 0x9a9ea8, wood: 0xbfc3cb, woodDark: 0x8d929c, back: 0xa9adb6, emblem: 0xf4f4f6, glow: 0 },
-  { id: 'kiln', name: 'Night Kiln', stars: 170, rough: 0.5, metal: 0, sat: 1.1, wall: 0x232741, floor: 0x1a1d33, wood: 0x4b4f6e, woodDark: 0x343752, back: 0x2c3050, emblem: 0xfff1c9, glow: 0.35 },
+  { id: 'clay', name: 'Clay', finish: 'clay', stars: 0, rough: 0.92, metal: 0, sat: 1, wall: 0xefe6d8, floor: 0xd9c9b0, wood: 0xe8d5b5, woodDark: 0xc9ad85, back: 0xd8c4a4, emblem: 0xfff6e6, glow: 0 },
+  { id: 'glaze', name: 'Glaze', finish: 'gloss', stars: 25, rough: 0.16, metal: 0, sat: 1.05, wall: 0xe4ece9, floor: 0xb9cbc6, wood: 0xf1efe9, woodDark: 0xb9c2bf, back: 0xa9bdb8, emblem: 0xffffff, glow: 0 },
+  { id: 'wood', name: 'Toy Wood', finish: 'grain', stars: 60, rough: 0.7, metal: 0, sat: 0.85, wall: 0xdce9d5, floor: 0xb08d63, wood: 0xc99c6a, woodDark: 0x9a7048, back: 0xb98f62, emblem: 0xf7ecd8, glow: 0 },
+  { id: 'felt', name: 'Felt', finish: 'felt', stars: 100, rough: 1, metal: 0, sat: 0.8, wall: 0xf0dcdc, floor: 0xc9a7a3, wood: 0xeadad2, woodDark: 0xbfa59b, back: 0xd9c0b8, emblem: 0xfff3ee, glow: 0 },
+  { id: 'stone', name: 'Stone', finish: 'speckle', stars: 140, rough: 0.55, metal: 0.05, sat: 0.6, wall: 0xd7d9de, floor: 0x9a9ea8, wood: 0xbfc3cb, woodDark: 0x8d929c, back: 0xa9adb6, emblem: 0xf4f4f6, glow: 0 },
+  { id: 'kiln', name: 'Night Kiln', finish: 'clay', stars: 170, rough: 0.5, metal: 0, sat: 1.1, wall: 0x232741, floor: 0x1a1d33, wood: 0x4b4f6e, woodDark: 0x343752, back: 0x2c3050, emblem: 0xfff1c9, glow: 0.35 },
 ];
 export const themeById = (id) => THEMES.find((t) => t.id === id) || THEMES[0];
 
@@ -162,14 +164,54 @@ export function geometries() {
   return cache;
 }
 
-/** Item materials for a theme: one per kind (instanced colour comes from here). */
-export function itemMaterial(theme) {
-  return new THREE.MeshStandardMaterial({ roughness: theme.rough, metalness: theme.metal, color: 0xffffff });
+// ------------------------------------------------------------------ piece finishes
+// Small greyscale canvas textures made in code (no files): the instance colour multiplies them,
+// so one texture serves every kind. 128 px, repeat-wrapped.
+const texCache = new Map();
+function finishTexture(finish) {
+  if (finish === 'gloss') return null;
+  if (texCache.has(finish)) return texCache.get(finish);
+  const N = 128;
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = N;
+  const g = cv.getContext('2d');
+  const img = g.createImageData(N, N);
+  let seed = 12345;
+  const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+  for (let y = 0; y < N; y++) {
+    for (let x = 0; x < N; x++) {
+      let v = 1;
+      if (finish === 'clay') v = 0.94 + rnd() * 0.06;
+      else if (finish === 'felt') v = 0.8 + rnd() * 0.2;
+      else if (finish === 'grain') v = 0.86 + 0.1 * Math.sin((x + Math.sin(y * 0.09) * 9) * 0.45) + rnd() * 0.04;
+      else if (finish === 'speckle') {
+        const r = rnd();
+        v = r > 0.985 ? 0.55 : r > 0.96 ? 0.78 : r < 0.02 ? 1 : 0.9 + rnd() * 0.05;
+      }
+      const c = Math.max(0, Math.min(255, Math.round(v * 255)));
+      const o = (y * N + x) * 4;
+      img.data[o] = img.data[o + 1] = img.data[o + 2] = c;
+      img.data[o + 3] = 255;
+    }
+  }
+  g.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  texCache.set(finish, tex);
+  return tex;
 }
 
-/** Kind colour adjusted for the theme (felt and stone are softer, kiln a little brighter). */
-export function kindColor(i, theme) {
-  const c = new THREE.Color(KINDS[i].color);
+/** Piece material for a theme: its own finish (gloss, grain, felt, speckle). Colour per instance. */
+export function itemMaterial(theme) {
+  const map = typeof document !== 'undefined' ? finishTexture(theme.finish) : null;
+  return new THREE.MeshStandardMaterial({ roughness: theme.rough, metalness: theme.metal, color: 0xffffff, map, bumpMap: theme.finish === 'felt' ? map : null, bumpScale: 0.6 });
+}
+
+/** Kind colour adjusted for the theme (felt and stone are softer, kiln a little brighter). cb: colour-blind palette. */
+export function kindColor(i, theme, cb = false) {
+  const c = new THREE.Color(cb ? CB_COLORS[i] : KINDS[i].color);
+  if (cb) return c;
   const hsl = {};
   c.getHSL(hsl);
   c.setHSL(hsl.h, Math.min(1, hsl.s * theme.sat), hsl.l);

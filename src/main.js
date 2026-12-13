@@ -138,6 +138,46 @@ function syncGameplay() {
   else cg.gameplayStop();
 }
 
+/** Confetti: paper scraps in the piece colours, falling over `host` (none with reduced motion). */
+function confetti(host, n = 40) {
+  if (app.still || !host) return;
+  const cols = ['#d2553f', '#6fa36b', '#e3b23c', '#5679b8', '#f5b8cf', '#8b5ba6', '#3aa6a0', '#ee8a3a'];
+  const frag = document.createDocumentFragment();
+  for (let k = 0; k < n; k++) {
+    const c = document.createElement('i');
+    c.className = 'cf';
+    c.style.left = `${Math.random() * 100}%`;
+    c.style.background = cols[k % cols.length];
+    c.style.setProperty('--dx', `${(Math.random() - 0.5) * 160}px`);
+    c.style.setProperty('--rot', `${(Math.random() - 0.5) * 900}deg`);
+    c.style.animationDelay = `${Math.random() * 0.5}s`;
+    c.style.animationDuration = `${1.6 + Math.random() * 1.2}s`;
+    frag.append(c);
+  }
+  host.append(frag);
+  setTimeout(() => host.querySelectorAll('.cf').forEach((c) => c.remove()), 3400);
+}
+
+/** A short pulse on a button (an undo was given back, say). */
+function pulse(id) {
+  const el = $(id);
+  if (!el || app.still) return;
+  el.classList.remove('pulse');
+  void el.offsetWidth;
+  el.classList.add('pulse');
+}
+
+/** Accessibility settings: colour-blind palette, high contrast, reduced motion. */
+function applyA11y() {
+  const a = getSave().a11y;
+  app.still = a.still || !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  document.body.classList.toggle('still', app.still);
+  document.body.classList.toggle('contrast', a.contrast);
+  document.body.classList.toggle('cb', a.cb);
+  app.board?.setOptions({ cb: a.cb, contrast: a.contrast, still: app.still });
+  app.world?.setStill(app.still);
+}
+
 function applyTheme() {
   const t = themeById(getSave().theme);
   app.world.setTheme(t);
@@ -179,7 +219,7 @@ app.adWatched = () => {
   app.winsSinceAd = 0;
 };
 
-Object.assign(app, { show, go, area, refit, layoutNow, placeTips, toast, syncGameplay, applyTheme, syncSoundButtons });
+Object.assign(app, { show, go, area, refit, layoutNow, placeTips, toast, syncGameplay, applyTheme, applyA11y, syncSoundButtons, confetti, pulse });
 app.modal = (kind, data) => app.screens.modal(kind, data);
 
 // ---------------------------------------------------------------- input
@@ -208,7 +248,7 @@ function bindInput() {
     else if ((app.screen === 'levels' || app.screen === 'themes') && e.key === 'Escape') go('menu');
     else if (app.screen === 'menu' && e.key === 'Enter' && document.activeElement === document.body) $('b-play').click();
   });
-  $('b-menu').onclick = () => app.game.over !== 'won' && app.modal('pause');
+  $('b-menu').onclick = () => (app.game.over === 'won' ? go('menu') : app.modal('pause'));
   for (const b of [$('b-sound'), $('b-sound2')]) {
     b.onclick = () => {
       if (isSiteMuted()) return toast('Sound is muted in the site settings.');
@@ -243,6 +283,7 @@ async function boot() {
   layoutNow();
   app.world = createWorld($('stage'), { lowEnd });
   app.board = createBoard(app.world);
+  applyA11y();
   applyTheme();
   const bar = $('load-bar');
   await Promise.all([loadAudio((p) => (bar.style.width = `${Math.round(p * 100)}%`)), document.fonts?.load('700 20px "Space Grotesk"').catch(() => {})]);

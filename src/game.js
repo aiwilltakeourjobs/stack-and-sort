@@ -3,7 +3,7 @@
 // gameplayStart/Stop: main.js syncs it from game.playing (on the game screen, no modal, not
 // over, no ad). Saves: the run (moves so far) after every move, so a reload resumes the level.
 import cg from '@cg';
-import { FREE_UNDOS, AD_UNDOS, AD_MOVES, FREE_HINT_UNTIL, HINT_MOVES, FIRST_AD_LEVEL, AD_EVERY_WINS, AD_MIN_GAP_MS } from './config.js';
+import { FREE_UNDOS, MAX_UNDOS, AD_UNDOS, AD_MOVES, FREE_HINT_UNTIL, HINT_MOVES, FIRST_AD_LEVEL, AD_EVERY_WINS, AD_MIN_GAP_MS } from './config.js';
 import { applyMove, canTake, cloneStacks, completedTypes, isCompleteStack, isSolved, isStuck, moveCount, revealTops, topRun } from './logic/rules.js';
 import { quickSolve } from './logic/solver.js';
 import { starsFor } from './logic/generator.js';
@@ -79,6 +79,9 @@ export class Game {
 
   leave() {
     this.active = false;
+    this.sel = null;
+    this.queue = [];
+    this.hideResults();
     this.clearHint();
     this.hideTip();
     this.app.board.showTargets([]);
@@ -97,6 +100,7 @@ export class Game {
     this.extra = 0;
     this.hints = 0;
     this.hintPlan = 0; // moves left in a paid hint walk-through
+    this.queue = []; // taps made while a move was animating
     this.adMovesUsed = false;
     this.sel = null;
     this.over = null;
@@ -197,8 +201,14 @@ export class Game {
 
   // ---------------------------------------------------------------- input
   pointerDown(x, y) {
-    if (!this.playing || this.busy || this.app.adPending) return;
+    if (!this.playing || this.app.adPending) return;
     const i = this.app.board.spotAt(x, y);
+    if (this.busy) {
+      // a move is still animating: remember the tap (up to a pick + a drop) and play it after
+      if (i >= 0 && this.queue.length < 2) this.queue.push(i);
+      this.down = { i, x, y, queued: true };
+      return;
+    }
     this.down = { i, x, y };
     if (i < 0) {
       if (this.sel !== null) this.select(null);
@@ -210,10 +220,15 @@ export class Game {
   pointerUp(x, y) {
     const d = this.down;
     this.down = null;
-    if (!d || d.i < 0 || !this.playing || this.busy) return;
+    if (!d || d.i < 0 || !this.playing) return;
     const i = this.app.board.spotAt(x, y);
     const dragged = Math.hypot(x - d.x, y - d.y) > 14;
-    if (dragged && i >= 0 && i !== d.i && this.sel === d.i) this.tryMove(this.sel, i);
+    if (!dragged || i < 0 || i === d.i) return;
+    if (d.queued || this.busy) {
+      if (this.queue.length < 2) this.queue.push(i); // a drag during an animation: its drop too
+      return;
+    }
+    if (this.sel === d.i) this.tryMove(this.sel, i);
   }
 
   onKey(e) {
@@ -222,14 +237,18 @@ export class Game {
       if (!this.over) this.app.modal('pause');
       return;
     }
-    if (this.busy) return;
+    const order = this.app.board.geo.spots.filter(Boolean).map((s) => s.i);
+    const n = k === '0' ? 10 : parseInt(k, 10);
+    const spot = n >= 1 && n <= order.length ? order[n - 1] : -1;
+    if (this.busy) {
+      if (spot >= 0 && !this.over && this.queue.length < 2) this.queue.push(spot);
+      return;
+    }
     if (k === 'u' || (k === 'z' && (e.ctrlKey || e.metaKey))) return this.undo();
     if (this.over) return;
     if (k === 'r') return this.restart();
     if (k === 'h') return this.hint();
-    const order = this.app.board.geo.spots.filter(Boolean).map((s) => s.i);
-    const n = k === '0' ? 10 : parseInt(k, 10);
-    if (n >= 1 && n <= order.length) this.pressSpot(order[n - 1]);
+    if (spot >= 0) this.pressSpot(spot);
   }
 
   pressSpot(i) {
@@ -310,6 +329,10 @@ export class Game {
     if (isCompleteStack(this.lv.specs[j], this.stacks[j], this.lv.K)) {
       sfx('tie', 0.7);
       b.tie(j);
+      if (this.undos < MAX_UNDOS && !isSolved(this.lv, this.stacks)) {
+        this.undos++; // every finished stack earns an undo back
+        this.app.pulse('b-undo');
+      }
     }
     const opened = this.lv.specs.map((_, k) => k).filter((k) => this.lv.specs[k].kind === 'lock' && this.doneTypes.has(this.lv.specs[k].key) && !before.has(this.lv.specs[k].key));
     if (opened.length) {
@@ -323,6 +346,16 @@ export class Game {
     if (this.left <= 0) return this.lose('moves');
     if (this.hintPlan > 0) this.showHint(true); // a paid hint walks on to the next move
     this.updateTutorial();
+    this.flushQueue();
+  }
+
+  /** Play the taps made during the animation, in order. */
+  flushQueue() {
+    const q = this.queue.splice(0);
+    for (const i of q) {
+      if (this.busy || !this.playing) break;
+      this.pressSpot(i);
+    }
   }
 
   /** Teaching by doing: the first times a run only partly fits, say what happened. */
@@ -348,10 +381,9 @@ export class Game {
   restart() {
     if (this.busy || this.over === 'won' || !this.history.length) return;
     const wasOver = this.over;
-    const keepAd = this.adMovesUsed;
-    const { undos, extra, hints } = this;
-    this.resetState();
-    Object.assign(this, { adMovesUsed: keepAd, undos: Math.max(undos, FREE_UNDOS), extra, hints });
+    const { undos, hints } = this;
+    this.resetState(); // a new attempt: the +5 moves don't carry over (and can be bought again)
+    Object.assign(this, { undos: Math.max(undos, FREE_UNDOS), hints });
     this.afterRewind(wasOver, true);
   }
 
@@ -381,6 +413,7 @@ export class Game {
     if (this.hintPlan > 0) return this.showHint(true); // already walking through: show it again
     if (!this.freeHint()) return this.offerAd('hint');
     this.hints++;
+    this.hintTotal = 1;
     this.hintPlan = 1;
     this.persistRun();
     this.showHint();
@@ -476,6 +509,7 @@ export class Game {
 
   /** After a resize: the hand follows its spot. */
   relayout() {
+    if (!this.active) return; // the menu's shelf is on screen, not this level's
     if (this.sel !== null && !this.busy) {
       // the board was rebuilt at rest: lift the selected run again
       const i = this.sel;
@@ -492,7 +526,7 @@ export class Game {
   // ---------------------------------------------------------------- ads
   offerAd(kind) {
     if (this.busy) return;
-    const label = { undo: `${AD_UNDOS} more undos`, hint: `a ${HINT_MOVES}-move hint`, moves: `${AD_MOVES} more moves` }[kind];
+    const label = { undo: `${AD_UNDOS} more undos`, hint: `a ${HINT_MOVES}‑move hint`, moves: `${AD_MOVES} more moves` }[kind];
     const why = {
       undo: "You've used this level's free undos.",
       hint: this.mode === 'daily' ? `Your free hint for today is used. This one walks you through your next ${HINT_MOVES} moves.` : `Hints are free on levels 1-${FREE_HINT_UNTIL}. This one walks you through your next ${HINT_MOVES} moves.`,
@@ -575,7 +609,12 @@ export class Game {
     sfx(this.chapterDone ? 'bosswin' : 'win', 0.6);
     this.app.board.celebrate();
     this.refreshHud();
-    setTimeout(() => this.active && this.over === 'won' && this.showBanner(true), 450);
+    const nav = this.nav;
+    setTimeout(() => {
+      if (!this.active || this.nav !== nav || this.over !== 'won') return;
+      if (this.chapterDone) this.showChapterEnd();
+      else this.showBanner(true);
+    }, this.app.still ? 250 : 900);
   }
 
   lose(why) {
@@ -590,9 +629,29 @@ export class Game {
     this.showBanner(true);
   }
 
-  /** The result banner: in the dock (bottom bar or right column), never over the shelves. */
-  showBanner(fresh) {
-    const won = this.over === 'won';
+  /** Chapter finished for the first time: a full-screen moment before the results. */
+  showChapterEnd() {
+    const ch = chapterOf(this.levelN);
+    const s = getSave();
+    let got = 0;
+    for (let n = ch.from; n <= ch.to; n++) got += starsOf(s, n);
+    const next = chapterOf(this.levelN + 1);
+    $('ce-kicker').textContent = `Chapter ${ch.id} complete`;
+    $('ce-title').textContent = ch.name;
+    $('ce-stars').innerHTML = `${starsHtml(1, 1)} <b>${got}</b> / ${(ch.to - ch.from + 1) * 3}`;
+    $('ce-next').textContent = this.levelN < MAIN_LEVELS ? `Next up: ${next.name}. ${next.intro}` : 'Every chapter done. Bonus levels are open: a new shelf every time.';
+    const el = $('chapter-end');
+    el.classList.remove('hidden');
+    this.app.confetti(el, 70);
+    $('ce-go').onclick = () => {
+      el.classList.add('hidden');
+      this.showBanner(true);
+    };
+    setTimeout(() => $('ce-go').focus({ preventScroll: true }), 60);
+  }
+
+  /** Win: a centred results card over the finished shelf (play is over, so it may cover it). */
+  showResults(fresh) {
     const btn = (label, cls, ic, fn) => {
       const b = document.createElement('button');
       b.className = `tag ${cls}`;
@@ -600,49 +659,96 @@ export class Game {
       b.onclick = fn;
       return b;
     };
-    let title, sub;
+    const lv = this.lv, st = this.earned;
+    const perfect = this.used <= lv.opt;
+    const title = this.mode === 'daily' ? 'Daily done!' : st === 3 ? (perfect ? 'Spotless!' : 'Perfect!') : st === 2 ? 'Neat!' : 'Sorted!';
+    let sub = `${this.used} moves · ` + (perfect ? 'the fewest possible' : st < 3 ? `3 stars takes ${lv.par3}` : `the fewest is ${lv.opt}`);
     const btns = [];
-    if (won) {
-      title = this.mode === 'daily' ? 'Daily done!' : ['Tidy!', 'Neat!', 'Spotless!', 'Sorted!'][this.used % 4];
-      sub = `${this.used} moves` + (this.earned < 3 ? ` · 3 stars in ${this.lv.par3}` : ' · perfect');
-      if (this.mode === 'daily') {
-        const st = getSave().daily.streak;
-        sub += ` · streak ${st} day${st === 1 ? '' : 's'}`;
-        btns.push(btn('Copy result', '', 'check', (e) => this.copyDaily(e.currentTarget)));
-        btns.push(btn('Home', '', 'home', () => this.app.go('menu')));
-        const n = nextLevel(getSave());
-        btns.push(btn(`Play level ${n}`, 'gold', 'next', () => this.app.go('game', { mode: 'level', level: n })));
-      } else {
-        btns.push(btn('Replay', '', 'restart', () => this.replayLevel()));
-        btns.push(btn('Next', 'gold', 'next', () => this.next()));
-      }
+    let kicker = '', pct = null, ptext = '';
+    if (this.mode === 'daily') {
+      const d = getSave().daily;
+      kicker = $('t-sub').textContent;
+      ptext = `Streak: ${d.streak} day${d.streak === 1 ? '' : 's'} · best ${d.best}`;
+      btns.push(btn('Copy result', '', 'check', (e) => this.copyDaily(e.currentTarget)));
+      btns.push(btn('Home', '', 'home', () => this.app.go('menu')));
+      const n = nextLevel(getSave());
+      btns.push(btn(`Level ${n}`, 'gold', 'next', () => this.app.go('game', { mode: 'level', level: n })));
     } else {
-      title = this.over === 'moves' ? 'Out of moves' : 'No moves left';
-      sub = this.over === 'moves' ? 'Undo, restart, or get a few more moves.' : 'Nothing fits anywhere. Undo or restart.';
-      btns.push(btn(this.undos > 0 ? `Undo (${this.undos})` : 'Undo (ad)', 'blue', 'undo', () => this.undo()));
-      btns.push(btn('Restart', '', 'restart', () => this.restart()));
-      if (this.over === 'moves' && !this.adMovesUsed) btns.push(btn(`+${AD_MOVES} moves (ad)`, 'green', 'ad', () => this.offerAd('moves')));
+      if (this.levelN <= MAIN_LEVELS) {
+        const ch = chapterOf(this.levelN);
+        const s = getSave();
+        let done = 0;
+        for (let n = ch.from; n <= ch.to; n++) done += starsOf(s, n) > 0 ? 1 : 0;
+        kicker = `Level ${this.levelN} · ${ch.name}`;
+        pct = done / (ch.to - ch.from + 1);
+        ptext = `Chapter ${ch.id}: ${done} of ${ch.to - ch.from + 1} levels`;
+      } else kicker = `Bonus level ${this.levelN}`;
+      btns.push(btn('Menu', 'sq-ish', 'home', () => this.app.go('menu')));
+      btns.push(btn('Replay', '', 'restart', () => this.replayLevel()));
+      btns.push(btn('Next', 'gold', 'next', () => this.next()));
     }
+    $('res-kicker').textContent = kicker;
+    $('res-title').textContent = title;
+    $('res-stars').innerHTML = starsHtml(st);
+    $('res-sub').textContent = sub;
+    $('res-progress').classList.toggle('hidden', !ptext);
+    $('res-bar').style.width = pct === null ? '0' : `${Math.round(pct * 100)}%`;
+    $('res-bar').parentElement.classList.toggle('hidden', pct === null);
+    $('res-ptext').textContent = ptext;
+    $('res-btns').replaceChildren(...btns);
+    const el = $('results');
+    el.classList.toggle('fresh', !!fresh);
+    el.classList.remove('hidden');
+    $('helpers').classList.add('hidden'); // play is over: the card's buttons are the way on
+    if (fresh) {
+      this.app.confetti($('confetti'), st * 18);
+      if (this.chapterDone && this.levelN < MAIN_LEVELS) {
+        /* the chapter moment already said it */
+      } else if (this.unlockedTheme) this.app.toast(`New shelf theme unlocked: ${this.unlockedTheme.name}! Pick it from the menu.`, 4200);
+      else if (this.mode === 'level' && this.levelN === 3) this.app.toast('Stars unlock new shelf themes.', 3600);
+      setTimeout(() => btns[btns.length - 1]?.focus({ preventScroll: true }), 50);
+    }
+  }
+
+  hideResults() {
+    $('results').classList.add('hidden');
+    $('chapter-end').classList.add('hidden');
+    $('helpers').classList.remove('hidden');
+  }
+
+  /** The result banner: in the dock (bottom bar or right column), never over the shelves. */
+  showBanner(fresh) {
+    const won = this.over === 'won';
+    if (won) return this.showResults(fresh);
+    const btn = (label, cls, ic, fn) => {
+      const b = document.createElement('button');
+      b.className = `tag ${cls}`;
+      b.innerHTML = `${icon(ic)}<span class="lab">${label}</span>`;
+      b.onclick = fn;
+      return b;
+    };
+    const btns = [];
+    const title = this.over === 'moves' ? 'Out of moves' : 'No moves left';
+    const sub = this.over === 'moves' ? 'Undo, restart, or get a few more moves.' : 'Nothing fits anywhere. Undo or restart.';
+    btns.push(btn(this.undos > 0 ? `Undo (${this.undos})` : 'Undo (ad)', 'blue', 'undo', () => this.undo()));
+    btns.push(btn('Restart', '', 'restart', () => this.restart()));
+    if (this.over === 'moves' && !this.adMovesUsed) btns.push(btn(`Watch ad: +${AD_MOVES} moves`, 'green', 'ad', () => this.watchAd('moves'))); // labelled: no second confirm
     $('bn-title').textContent = title;
-    $('bn-stars').innerHTML = won ? starsHtml(this.earned) : '';
+    $('bn-stars').innerHTML = '';
     $('bn-sub').textContent = sub;
     $('bn-btns').replaceChildren(...btns);
     const banner = $('banner');
-    banner.classList.toggle('lose', !won);
+    banner.classList.add('lose');
     banner.classList.remove('hidden');
     $('helpers').classList.add('hidden');
     if (!fresh) banner.style.animation = 'none';
     else banner.style.animation = '';
-    this.app.refit(true);
-    if (won && fresh) {
-      if (this.chapterDone && this.levelN < MAIN_LEVELS) this.app.toast(`Chapter ${chapterOf(this.levelN).id} done! Next: ${chapterOf(this.levelN + 1).name}.`, 3600);
-      else if (this.unlockedTheme) this.app.toast(`New shelf theme unlocked: ${this.unlockedTheme.name}! Pick it from the menu.`, 4200);
-      else if (this.mode === 'level' && this.levelN === 3) this.app.toast('Stars unlock new shelf themes.', 3600);
-    }
+    this.app.refit(true); // the out-of-moves banner: the camera glides, the board never jumps
     if (fresh) setTimeout(() => btns[btns.length - 1]?.focus({ preventScroll: true }), 50);
   }
 
   hideBanner() {
+    this.hideResults();
     if ($('banner').classList.contains('hidden')) return;
     $('banner').classList.add('hidden');
     $('helpers').classList.remove('hidden');
@@ -670,7 +776,7 @@ export class Game {
     this.leaving = true;
     const n = this.levelN + 1;
     const nav = this.nav;
-    for (const b of document.querySelectorAll('#bn-btns button')) b.disabled = true;
+    for (const b of document.querySelectorAll('#bn-btns button, #res-btns button')) b.disabled = true;
     // after a win only, never after a loss: from level 7, then every 4 wins and 3+ minutes apart
     const due = this.levelN >= FIRST_AD_LEVEL && (this.app.winsSinceAd || 0) >= AD_EVERY_WINS && performance.now() - (this.app.lastAdAt || 0) >= AD_MIN_GAP_MS;
     if (due) {

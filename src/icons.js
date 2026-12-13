@@ -19,6 +19,9 @@ const P = {
   close: '<path d="m6 6 12 12M18 6 6 18"/>',
   back: '<path d="M19 12H6M11 6l-6 6 6 6"/>',
   ad: '<rect x="3" y="6" width="18" height="12"/><path d="m10 9.5 5 2.5-5 2.5z"/>',
+  eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
+  contrast: '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17" /><path d="M12 6a6 6 0 0 1 0 12z" fill="currentColor"/>',
+  still: '<path d="M4 12h16"/><circle cx="12" cy="12" r="2.5"/>',
 };
 
 export const icon = (name, cls = '') => `<svg class="ico ${cls}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${P[name] || ''}</svg>`;

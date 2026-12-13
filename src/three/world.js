@@ -56,8 +56,74 @@ export function createWorld(stage, { lowEnd }) {
   batten.receiveShadow = true;
   scene.add(batten);
 
+  // A soft patch of window light on the wall, upper left: a canvas gradient with four panes.
+  const winTex = (() => {
+    const cv = document.createElement('canvas');
+    cv.width = 256;
+    cv.height = 256;
+    const g = cv.getContext('2d');
+    const grd = g.createRadialGradient(128, 128, 20, 128, 128, 128);
+    grd.addColorStop(0, 'rgba(255,240,205,0.85)');
+    grd.addColorStop(0.7, 'rgba(255,236,196,0.35)');
+    grd.addColorStop(1, 'rgba(255,236,196,0)');
+    g.fillStyle = grd;
+    g.fillRect(0, 0, 256, 256);
+    g.globalCompositeOperation = 'destination-out';
+    g.fillStyle = 'rgba(0,0,0,0.55)';
+    g.fillRect(122, 30, 12, 196); // the window's cross bars, as softer shadow lines
+    g.fillRect(30, 122, 196, 12);
+    const t = new THREE.CanvasTexture(cv);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  })();
+  const winLight = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: winTex, transparent: true, depthWrite: false, opacity: 0.55 }));
+  winLight.rotation.z = 0.18;
+  scene.add(winLight);
+
+  // A potted plant that stands on the floor beside the shelf when there is room for it.
+  const plant = new THREE.Group();
+  {
+    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.26, 0.55, 20), new THREE.MeshStandardMaterial({ color: 0xc8714f, roughness: 0.9 }));
+    pot.position.y = 0.275;
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.045, 8, 24), pot.material);
+    rim.rotation.x = Math.PI / 2;
+    rim.position.y = 0.55;
+    const leafMat = new THREE.MeshStandardMaterial({ color: 0x6f9a5b, roughness: 0.8 });
+    const leafGeo = new THREE.SphereGeometry(0.5, 12, 8);
+    leafGeo.scale(0.22, 0.62, 0.08);
+    leafGeo.translate(0, 0.5, 0);
+    for (let k = 0; k < 9; k++) {
+      const leaf = new THREE.Mesh(leafGeo, leafMat);
+      leaf.position.y = 0.5;
+      leaf.rotation.set(0, (k / 9) * Math.PI * 2, 0.35 + (k % 3) * 0.2);
+      leaf.scale.setScalar(0.8 + (k % 4) * 0.12);
+      leaf.castShadow = true;
+      plant.add(leaf);
+    }
+    pot.castShadow = rim.castShadow = true;
+    plant.add(pot, rim);
+  }
+  scene.add(plant);
+  /** Window light and plant follow the board; the plant shows only if it fits beside it. */
+  function placeDecor() {
+    const box = fit.box, area = fit.area || { w: size.w, h: size.h };
+    const c = box.getCenter(new THREE.Vector3());
+    const s = box.getSize(new THREE.Vector3());
+    // the area's width at the board, in world units: the board fills it in width or in height
+    const bh = (s.y * Math.cos(TILT) + s.z * Math.sin(TILT)) * 1.06;
+    const visW = Math.max(s.x * 1.06, (bh * area.w) / Math.max(1, area.h));
+    const room = (visW - s.x) / 2; // spare width on each side
+    const ws = Math.max(3.5, s.y * 1.5);
+    winLight.scale.set(ws, ws, 1);
+    winLight.position.set(c.x - s.x * 0.28, box.max.y + ws * 0.1, -1.14);
+    plant.visible = room > 1.25;
+    plant.position.set(box.max.x + Math.min(1.1, room * 0.45), 0, 0.15);
+  }
+
   function setTheme(t) {
     scene.background = new THREE.Color(t.wall);
+    winLight.material.opacity = t.id === 'kiln' ? 0.18 : 0.55;
+    winLight.material.color.setHex(t.id === 'kiln' ? 0x9fb4ff : 0xffffff);
     wallMat.color.setHex(t.wall);
     floorMat.color.setHex(t.floor);
     batten.material.color.setHex(t.wall).offsetHSL(0, 0, t.id === 'kiln' ? 0.04 : -0.035);
@@ -120,6 +186,7 @@ export function createWorld(stage, { lowEnd }) {
     const r = Math.max(s.x, s.y) * 0.75 + 1;
     Object.assign(key.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: 40 });
     key.shadow.camera.updateProjectionMatrix();
+    placeDecor();
     invalidate();
   }
 
@@ -141,8 +208,11 @@ export function createWorld(stage, { lowEnd }) {
   let dirty = true;
   const invalidate = () => (dirty = true);
 
+  let still = false; // reduced motion: every tween is short
+  const setStill = (v) => (still = !!v);
   /** Animate from 0 to 1 over `dur` ms. update(t) each frame (eased). Resolves when done. */
   function tween(dur, update, ease = (t) => t) {
+    if (still) dur = Math.min(dur, 90);
     return new Promise((resolve) => {
       tweens.add({ start: performance.now(), dur, update, ease, resolve });
       dirty = true;
@@ -198,7 +268,10 @@ export function createWorld(stage, { lowEnd }) {
   resize();
 
   return {
-    renderer, scene, camera, frame, resize, toScreen, tween, killTweens, invalidate, setTheme, start, stop, onFrame,
+    renderer, scene, camera, frame, resize, toScreen, tween, killTweens, invalidate, setTheme, setStill, start, stop, onFrame,
+    get still() {
+      return still;
+    },
     get size() {
       return size;
     },

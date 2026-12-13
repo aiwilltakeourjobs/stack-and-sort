@@ -51,7 +51,7 @@ The CrazyGames "Sorting" tag holds about 59 games (checked 2026-12-12). The big 
 4. When a spot holds K items of one kind (usually 4), it is **complete**: a ribbon ties it and it's frozen.
 5. When everything is in complete stacks, the level is won. A win banner (which never covers the board) gives 1–3 stars. Then you go to the next level.
 6. **Helpers:**
-   - **Undo:** 3 per level, and an undo gives the move back. A rewarded ad gives +3 undos.
+   - **Undo:** 5 per attempt, and every finished stack gives one back (up to 9). An undo gives the move back. A rewarded ad gives +3 undos.
    - **Restart:** always free.
    - **Hint:** the solver's next best move, shown by glowing the source bay gold and the target green with an arc between them. Free on levels 1–5 and once on the daily. After that a rewarded ad buys a 3-move walk-through: each move is shown after you make the last one.
 7. **Out of moves** or **stuck** (no legal move): a banner offers Undo, Restart, or +5 moves for a rewarded ad (once per level attempt).
@@ -84,7 +84,7 @@ The first twist arrives at level 7, then a new mechanic every 8 levels (tests ch
 - 2★: halfway between the 3★ par and the limit
 - 1★: within the move limit, `fewest + max(3, ⌈fewest × slack⌉)`. The slack is 100% / 70% / 55% on L1–3, then +40% at each chapter's start, down to +18% at its end (+15% when wrapped). Tested: from L4 the limit is at most +45% over the fewest (+60% when wrapped)
 
-**Shelf themes (cosmetic, unlocked by total stars):** Clay (0★), Glaze (glossy ceramic, 25★), Toy Wood (60★), Felt (100★), Stone (140★), Night Kiln (dark room with glowing emblems, 170★ of 180). Each theme changes the pieces' finish (roughness, saturation), the shelf wood, the wall and the floor. The emblems stay the same, so every theme can be told apart without colour.
+**Shelf themes (cosmetic, unlocked by total stars):** Clay (0★), Glaze (glossy ceramic, 25★), Toy Wood (60★), Felt (100★), Stone (140★), Night Kiln (dark room with glowing emblems, 170★ of 180). Each theme has its own piece material: matte clay, glossy glaze, wood grain, soft felt (with a bump), speckled stone. The materials are small greyscale textures drawn in code, so there are no files. Each theme also has its own shelf wood, wall and floor. The themes screen shows a real rendered preview of each, locked or not. The emblems stay the same, so every theme can be told apart without colour.
 
 ## 4. Level generator and solver (provably solvable)
 
@@ -116,6 +116,17 @@ Everything lives in `src/logic/`, with no Three.js, DOM or SDK imports, and is t
 ## 6. Difficulty curve
 
 Generated numbers are in `docs/LEVELS.md`. The fewest moves rise from 3 (L1) to 16 by L6, about 20 by the end of Labels, and 24–27 in the Workshop. Within a chapter the difficulty percentile climbs to the chapter's last level, the hardest. The move-limit slack tightens through each chapter and resets at the next mechanic. Levels 1–3 have trap rates ≤ 30%, and at least one level in 4–10 traps most casual playthroughs. Tests check both.
+
+## 6b. Feel (tester round 1)
+
+- **Input:** taps made while a move animates are queued (up to a pick and a drop) and played right after, so nothing is lost.
+- **Finished stack:** the stack hugs in, a gold ribbon runs up its side, a bow pops on top with a burst of gold sparks, and an undo comes back.
+- **Win:** every piece hops in a wave, then a centred results card appears over the finished shelf (play is over). It shows stars that pop in one by one, the title tied to the stars (3★ at the fewest: Spotless!, 3★: Perfect!, 2★: Neat!, 1★: Sorted!), a chapter progress bar, confetti, and Menu / Replay / Next.
+- **Chapter end (first clear of a chapter's last level):** a full-screen gold moment with the chapter's stars and what comes next.
+- **Out of moves:** the banner stays in the dock. The camera glides to make room, and the board keeps its size. "Watch ad: +5 moves" plays the ad with no second confirm. Restart starts a clean attempt, without the +5.
+- **Room:** a soft window light on the wall, and a potted plant beside the shelf whenever there is room for it.
+- **Accessibility (Settings):** colour-blind colours (an Okabe-Ito palette), high contrast (dark bays, white glowing emblems, black outlines), and reduced motion (short tweens, no hops, no confetti, no pulsing; also on with the system setting).
+- **Ad break:** under the SDK's ad, a calm card ("Short ad break. Your shelf is saved") instead of a blank page.
 
 ## 7. Screens and layout
 
@@ -163,7 +174,7 @@ The sounds come from Kenney packs already downloaded (with approval) for our ear
 
 1. **Title.** "Stack & Sort" is free on CrazyGames but generic, and close to "Stack & Shop". **Default: keep the working title.** "Neat Shelves" is the cleanest alternative found (no game uses it anywhere); the user names it.
 2. **Group moves or one item per move?** **Default: group** (the whole matching top run). There's less tedium, and moves mean decisions.
-3. **Undo limit?** **Default: 3 free per level, +3 for a rewarded ad.** Unlimited free undo would make the move limit meaningless.
+3. **Undo limit?** **Default: 5 free per attempt, +1 back per finished stack (max 9), +3 for a rewarded ad.** Unlimited free undo would make the move limit meaningless.
 4. **Fail state:** **out of moves gives a banner with Undo / Restart / +5 moves (ad).** The game doesn't punish you; there are no lives or energy.
 5. **Music:** **reuse the calm CC0 loop at low volume**, on by default and site mute respected. A distinct track can replace it later (needs a download).
 6. **Orientation:** **both**, fully responsive like our other two games.
