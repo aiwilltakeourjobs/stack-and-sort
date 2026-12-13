@@ -10,7 +10,8 @@
     "check": "node scripts/build.mjs --check",
     "test": "node --test test/",
     "preview": "node scripts/build.mjs --preview",
-    "levels": "node tools/gen-levels.mjs"
+    "levels": "node tools/gen-levels.mjs",
+    "covers": "node tools/covers/render.mjs"
   },
   "engines": {
     "node": ">=20.19"

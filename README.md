@@ -11,6 +11,7 @@ npm run dev          # http://127.0.0.1:8080 (SDK local mode, demo ads); add ?mu
 npm run levels       # regenerate src/logic/levels-data.js + docs/LEVELS.md (changes the levels!)
 npm run build        # dist/ + release/can-you-sort-it-<version>.zip, with the upload checks
 python3 -m http.server 8103 --bind 127.0.0.1 --directory dist   # play the production build
+npm run covers       # cover concepts A-C at 1920x1080, 800x1200, 800x800 + contact sheet (headless Chrome, muted) into ../submission/stack-and-sort/covers/
 ```
 
 ```
