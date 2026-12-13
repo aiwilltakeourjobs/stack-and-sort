@@ -31,7 +31,8 @@ export function createBoard(world) {
   let items = []; // items[i] = [{ kind, hidden, p: Vector3, s: Vector3, r }]
   let ribbons = new THREE.Group();
   let targets = new THREE.Group();
-  root.add(ribbons, targets);
+  const hintG = new THREE.Group();
+  root.add(ribbons, targets, hintG);
 
   // ---------------------------------------------------------------- materials + instanced meshes
   const mats = {
@@ -51,6 +52,7 @@ export function createBoard(world) {
     ribbon: new THREE.MeshStandardMaterial({ color: 0x2b2a33, roughness: 0.6 }),
     target: new THREE.MeshStandardMaterial({ color: 0xffe27a, emissive: 0xffc93c, emissiveIntensity: 0.6, transparent: true, opacity: 0.85 }),
     label: new THREE.MeshStandardMaterial({ color: 0xfffbf3, roughness: 0.8 }),
+    lip: new THREE.MeshStandardMaterial({ color: 0xe3b23c, roughness: 0.6 }),
   };
   let slabIM, wrapIM, stringIM, qIM;
   const emblemIMs = [];
@@ -150,7 +152,7 @@ export function createBoard(world) {
     }
     shelf = new THREE.Group();
     for (const sp of geo.spots) if (sp) sp.padlock = sp.pane = null;
-    const wood = [], dark = [], back = [];
+    const wood = [], dark = [], back = [], lip = [];
     const box = (list, w, h, d, x, y, z) => {
       const b = new THREE.BoxGeometry(w, h, d);
       b.translate(x, y, z);
@@ -174,12 +176,15 @@ export function createBoard(world) {
       const last = Math.max(...rowCells.map((q) => q.x));
       if (s.x < last - 0.01) box(dark, T * 0.8, geo.CH - PLANK, DEPTH * 0.98, s.x + CW / 2, s.y0 + geo.CH / 2, 0);
       if (spec.kind === 'cubby') {
-        // a small cubbyhole: solid wood above its 1-2 slots
+        // a small cubbyhole: solid wood above its 1-2 open slots, the opening trimmed in mustard
         const hole = spec.cap * IH + IH * 0.5;
         const top = s.base + hole;
         const fill = s.y0 + geo.CH - PLANK * 0.7 - top;
         box(wood, CW - 0.04, fill, DEPTH * 0.96, s.x, top + fill / 2, 0);
-        box(dark, CW - 0.04, 0.06, DEPTH * 0.98, s.x, top + 0.03, 0.01);
+        const lz = DEPTH / 2 + 0.005, lw = 0.07;
+        box(lip, CW - 0.06, lw, 0.05, s.x, top - lw / 2, lz);
+        box(lip, lw, hole, 0.05, s.x - CW / 2 + 0.03 + lw / 2, s.base + hole / 2, lz);
+        box(lip, lw, hole, 0.05, s.x + CW / 2 - 0.03 - lw / 2, s.base + hole / 2, lz);
       }
     }
     const add = (list, mat) => {
@@ -193,6 +198,7 @@ export function createBoard(world) {
     add(wood, mats.wood);
     add(dark, mats.woodDark);
     add(back, mats.back);
+    add(lip, mats.lip);
     // capacity ghosts: faint slots so you can see how many fit
     const ghost = new THREE.MeshStandardMaterial({ color: theme.back, roughness: 1, transparent: true, opacity: 0.5 });
     ghost.color.offsetHSL(0, 0, 0.06);
@@ -211,15 +217,23 @@ export function createBoard(world) {
       if (!s || s.belt) continue;
       const spec = level.specs[s.i];
       if (spec.kind === 'tag') {
-        const plate = new THREE.Mesh(new RoundedBoxGeometry(0.42, 0.23, 0.04, 2, 0.03), mats.label);
-        plate.position.set(s.x, s.y0 + 0.125, DEPTH / 2 + 0.03);
-        plate.castShadow = true;
-        const em = new THREE.Mesh(G.labelEmblems[spec.tag], new THREE.MeshStandardMaterial({ color: kindColor(spec.tag, theme), roughness: 0.6 }));
-        em.position.set(s.x, s.y0 + 0.125, DEPTH / 2 + 0.05);
+        // the label: a paper strip on the cell's top plank (never over the pieces), a tinted back
+        // panel and a big faint emblem, all in the label's kind
+        const col = kindColor(spec.tag, theme);
+        const top = s.y0 + geo.CH - PLANK * 0.35;
+        const plate = new THREE.Mesh(new RoundedBoxGeometry(CW * 0.62, 0.2, 0.035, 2, 0.025), mats.label);
+        plate.position.set(s.x, top - 0.02, DEPTH / 2 + 0.02);
+        const em = new THREE.Mesh(G.labelEmblems[spec.tag], new THREE.MeshStandardMaterial({ color: col, roughness: 0.6 }));
+        em.position.set(s.x, top - 0.02, DEPTH / 2 + 0.04);
+        em.scale.setScalar(0.85);
         em.userData.shared = true;
-        const mark = new THREE.Mesh(emblemGeometry(KINDS[spec.tag].name, 0.62, 0.02), new THREE.MeshStandardMaterial({ color: kindColor(spec.tag, theme), roughness: 1, transparent: true, opacity: 0.3 }));
+        const tint = new THREE.Mesh(new THREE.PlaneGeometry(CW - 0.08, geo.CH - PLANK * 1.4), new THREE.MeshStandardMaterial({ color: col, roughness: 1, transparent: true, opacity: 0.22 }));
+        tint.position.set(s.x, s.y0 + geo.CH / 2, -DEPTH / 2 + 0.06);
+        const mark = new THREE.Mesh(emblemGeometry(KINDS[spec.tag].name, 0.62, 0.02), new THREE.MeshStandardMaterial({ color: col, roughness: 1, transparent: true, opacity: 0.35 }));
         mark.position.set(s.x, s.base + (spec.cap * IH) / 2, -DEPTH / 2 + 0.07);
-        shelf.add(plate, em, mark);
+        const strip = new THREE.Mesh(new THREE.BoxGeometry(CW - 0.06, 0.05, 0.02), new THREE.MeshStandardMaterial({ color: col, roughness: 0.7 }));
+        strip.position.set(s.x, s.y0 + PLANK * 0.5, DEPTH / 2 + 0.01);
+        shelf.add(plate, em, tint, mark, strip);
       }
       if (spec.kind === 'lock' && !done.has(spec.key)) {
         const lock = padlock(spec.key);
@@ -549,6 +563,78 @@ export function createBoard(world) {
     world.invalidate();
   }
 
+  // ---------------------------------------------------------------- hint: glowing bays + an arc
+  const hintMats = {
+    from: new THREE.MeshBasicMaterial({ color: 0xffc93c, transparent: true, opacity: 0.95 }),
+    to: new THREE.MeshBasicMaterial({ color: 0x7fd36e, transparent: true, opacity: 0.95 }),
+    arc: new THREE.MeshBasicMaterial({ color: 0xffc93c, transparent: true, opacity: 0.9 }),
+  };
+  let hintPulse = null;
+  function clearHint() {
+    hintG.traverse((o) => o.geometry && o.geometry.dispose());
+    hintG.clear();
+    if (hintPulse) world.onFrame.delete(hintPulse);
+    hintPulse = null;
+    world.invalidate();
+  }
+  /** Where a hint arc starts/ends on spot i: just above its top piece (front of the belt). */
+  function hintPoint(i, put) {
+    const s = geo.spots[i];
+    const list = items[i] || [];
+    if (s.belt) {
+      const p = list.length ? list[list.length - 1].p : new THREE.Vector3(geo.belt.x0 + 0.6, geo.belt.y, 0);
+      return new THREE.Vector3(p.x, p.y + IH * 0.7, ID / 2 + 0.05);
+    }
+    const n = list.length + (put ? 0.5 : 0);
+    return new THREE.Vector3(s.x, s.base + Math.max(0.5, n) * IH + IH * 0.25, ID / 2 + 0.05);
+  }
+  function bayFrame(i, mat) {
+    const s = geo.spots[i];
+    const g = new THREE.Group();
+    let x0, x1, y0, y1;
+    if (s.belt) {
+      const p = hintPoint(i).x;
+      [x0, x1, y0, y1] = [p - IW * 0.6, p + IW * 0.6, geo.belt.y - IH * 0.8, geo.belt.y + IH * 0.8];
+    } else [x0, x1, y0, y1] = [s.x - CW / 2 + 0.06, s.x + CW / 2 - 0.06, s.y0 + PLANK * 0.6, s.y0 + geo.CH - PLANK * 0.5];
+    const t = 0.055, z = DEPTH / 2 + 0.04;
+    const bar = (w, h, x, y) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.02), mat);
+      m.position.set(x, y, z);
+      g.add(m);
+    };
+    bar(x1 - x0, t, (x0 + x1) / 2, y0);
+    bar(x1 - x0, t, (x0 + x1) / 2, y1);
+    bar(t, y1 - y0, x0, (y0 + y1) / 2);
+    bar(t, y1 - y0, x1, (y0 + y1) / 2);
+    return g;
+  }
+  /** Show the move i -> j: the source bay glows gold, the target green, an arc joins them. */
+  function showHint(i, j) {
+    clearHint();
+    hintG.add(bayFrame(i, hintMats.from), bayFrame(j, hintMats.to));
+    const a = hintPoint(i), b = hintPoint(j, true);
+    const mid = a.clone().lerp(b, 0.5);
+    mid.y = Math.max(a.y, b.y) + 0.6 + Math.abs(a.x - b.x) * 0.12;
+    mid.z += 0.35;
+    const curve = new THREE.QuadraticBezierCurve3(a, mid, b);
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 32, 0.035, 6, false), hintMats.arc);
+    const head = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.24, 10), hintMats.arc);
+    head.position.copy(b);
+    const dir = b.clone().sub(curve.getPoint(0.92)).normalize();
+    head.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+    hintG.add(tube, head);
+    let t = 0;
+    hintPulse = (dt) => {
+      t += dt;
+      const k = 0.6 + 0.4 * Math.sin(t * 5);
+      hintMats.from.opacity = hintMats.to.opacity = 0.55 + 0.4 * k;
+      hintMats.arc.opacity = 0.5 + 0.45 * k;
+      world.invalidate();
+    };
+    world.onFrame.add(hintPulse);
+    world.invalidate();
+  }
+
   // ---------------------------------------------------------------- picking + screen positions
   /** Screen rectangle (CSS px) of spot i: its whole cell. */
   function spotRect(i) {
@@ -599,6 +685,7 @@ export function createBoard(world) {
     level = lv;
     geo = computeLayout(lv, area.w / Math.max(1, area.h));
     items = stacks.map((l) => l.map((kind) => ({ kind })));
+    clearHint();
     buildShelf();
     setState(stacks, hidden);
     showTargets([]);
@@ -638,7 +725,7 @@ export function createBoard(world) {
   }
 
   return {
-    build, relayout, setTheme, setState, syncHidden, lift, move, nudge, tie, unlock, pop, celebrate, showTargets, spotAt, spotRect, topScreen, boardRect, refreshShelf,
+    build, relayout, setTheme, setState, syncHidden, showHint, clearHint, lift, move, nudge, tie, unlock, pop, celebrate, showTargets, spotAt, spotRect, topScreen, boardRect, refreshShelf,
     get geo() {
       return geo;
     },

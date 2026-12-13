@@ -12,7 +12,7 @@ import { solve, quickSolve } from './solver.js';
  * starts with a finished stack (we redeal those).
  */
 export function deal(params, seed) {
-  const { types, K, filled, empty = 0, tags = 0, locks = 0, cubbies = [], belt = 0, hidden = 'none' } = params;
+  const { types, K, filled, empty = 0, tags = 0, tagFilled = 0, locks = 0, cubbies = [], belt = 0, hidden = 'none' } = params;
   const r = rng(seed);
   const pool = [];
   for (let t = 0; t < types; t++) for (let k = 0; k < K; k++) pool.push(t);
@@ -28,17 +28,27 @@ export function deal(params, seed) {
     specs.push({ kind: 'shelf', cap: K });
     stacks.push(pool.splice(0, n));
   }
-  for (let e = 0; e < empty; e++) {
-    specs.push({ kind: 'shelf', cap: K });
-    stacks.push([]);
-  }
   const typeOrder = shuffle(r, [...Array(types).keys()]);
-  for (let i = 0; i < tags; i++) {
-    specs.push({ kind: 'tag', cap: K, tag: typeOrder[i] });
+  let next = 0; // each label / lock gets its own kind
+  // labels on full shelves: the label's kind is not the shelf's bottom piece, so it must be cleared
+  for (let i = 0; i < tagFilled && i < filled; i++) {
+    const s = specs.length - 1 - i;
+    let t = typeOrder[next];
+    if (stacks[s][0] === t) {
+      [typeOrder[next], typeOrder[types - 1]] = [typeOrder[types - 1], typeOrder[next]];
+      t = typeOrder[next];
+    }
+    specs[s] = { kind: 'tag', cap: K, tag: t };
+    next++;
+  }
+  // labelled empty shelves replace free shelves: a label never adds room
+  for (let e = 0; e < empty; e++) {
+    if (e < tags) specs.push({ kind: 'tag', cap: K, tag: typeOrder[next++] });
+    else specs.push({ kind: 'shelf', cap: K });
     stacks.push([]);
   }
   for (let i = 0; i < locks; i++) {
-    specs.push({ kind: 'lock', cap: K, key: typeOrder[tags + i] });
+    specs.push({ kind: 'lock', cap: K, key: typeOrder[next++] });
     stacks.push([]);
   }
   for (const c of cubbies) {
@@ -73,7 +83,7 @@ export function hideItems(p, mode) {
 
 /** Move limit and star thresholds from the optimal move count (whole numbers). */
 export function limitsFor(opt, { slack = 0.5, hidden = false } = {}) {
-  const s = slack + (hidden ? 0.25 : 0);
+  const s = slack + (hidden ? 0.15 : 0); // a little more room when you can't see everything
   const limit = opt + Math.max(3, Math.ceil(opt * s));
   const par3 = opt + (hidden ? Math.ceil(opt * 0.2) : Math.floor(opt * 0.08));
   const par2 = Math.min(limit - 1, Math.max(par3 + 1, opt + Math.ceil((limit - opt) / 2)));

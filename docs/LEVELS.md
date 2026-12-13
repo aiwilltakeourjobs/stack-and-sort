@@ -6,62 +6,62 @@ Fewest = proven optimal by A*. Stars: 3★ / 2★ / 1★ (= move limit). Trap = 
 | # | Chapter | Kinds | Spots | Wraps | Fewest | 3★ / 2★ / limit | Trap |
 |---|---|---|---|---|---|---|---|
 | 1 | Tidy Up | 2 | s3 s3 s3 |  | 3 | 3 / 5 / 6 | 0% |
-| 2 | Tidy Up | 3 | s3 s3 s3 s3 |  | 7 | 7 / 11 / 14 | 23% |
-| 3 | Tidy Up | 3 | s4 s4 s4 s4 s4 |  | 8 | 8 / 12 / 16 | 0% |
-| 4 | Tidy Up | 4 | s4 s4 s4 s4 s4 s4 |  | 11 | 11 / 15 / 18 | 7% |
-| 5 | Tidy Up | 5 | s4 s4 s4 s4 s4 s4 s4 |  | 13 | 14 / 17 / 20 | 32% |
-| 6 | Tidy Up | 5 | s4 s4 s4 s4 s4 s4 s4 |  | 15 | 16 / 19 / 23 | 17% |
-| 7 | Tidy Up | 5 | s4 s4 s4 s4 s4 s4 s4 |  | 15 | 16 / 19 / 23 | 28% |
-| 8 | Tidy Up | 6 | s4 s4 s4 s4 s4 s4 s4 s4 |  | 18 | 19 / 22 / 26 | 50% |
-| 9 | Tidy Up | 4 | s4 s4 s4 s4 s4 |  | 8 | 8 / 10 / 12 | 90% |
-| 10 | Tidy Up | 6 | s4 s4 s4 s4 s4 s4 s4 s4 |  | 20 | 21 / 24 / 28 | 85% |
-| 11 | Labels | 4 | s4 s4 s4 s4 s4 t4 |  | 11 | 11 / 15 / 19 | 13% |
-| 12 | Labels | 5 | s4 s4 s4 s4 s4 s4 t4 |  | 17 | 18 / 23 / 28 | 40% |
-| 13 | Labels | 5 | s4 s4 s4 s4 s4 s4 t4 t4 |  | 14 | 15 / 19 / 23 | 20% |
-| 14 | Labels | 6 | s4 s4 s4 s4 s4 s4 s4 t4 |  | 20 | 21 / 26 / 32 | 67% |
-| 15 | Labels | 5 | s4 s4 s4 s4 s4 s4 t4 t4 |  | 14 | 15 / 18 / 22 | 53% |
-| 16 | Labels | 6 | s4 s4 s4 s4 s4 s4 s4 s4 t4 |  | 19 | 20 / 24 / 29 | 23% |
-| 17 | Labels | 6 | s4 s4 s4 s4 s4 s4 s4 t4 t4 |  | 17 | 18 / 21 / 25 | 42% |
-| 18 | Labels | 7 | s4 s4 s4 s4 s4 s4 s4 s4 s4 t4 |  | 20 | 21 / 25 / 29 | 42% |
-| 19 | Labels | 6 | s4 s4 s4 s4 s4 s4 s4 t4 |  | 19 | 20 / 23 / 27 | 82% |
-| 20 | Labels | 7 | s4 s4 s4 s4 s4 s4 s4 s4 t4 t4 |  | 21 | 22 / 25 / 29 | 92% |
-| 21 | Mystery Wraps | 4 | s4 s4 s4 s4 s4 s4 | yes | 10 | 12 / 15 / 19 | 0% |
-| 22 | Mystery Wraps | 5 | s4 s4 s4 s4 s4 s4 s4 | yes | 14 | 17 / 21 / 27 | 8% |
-| 23 | Mystery Wraps | 5 | s4 s4 s4 s4 s4 s4 s4 | yes | 13 | 16 / 19 / 24 | 10% |
-| 24 | Mystery Wraps | 6 | s4 s4 s4 s4 s4 s4 s4 s4 | yes | 16 | 20 / 23 / 29 | 40% |
-| 25 | Mystery Wraps | 5 | s4 s4 s4 s4 s4 s4 t4 | yes | 15 | 18 / 21 / 27 | 68% |
-| 26 | Mystery Wraps | 6 | s4 s4 s4 s4 s4 s4 s4 s4 | yes | 19 | 23 / 27 / 34 | 25% |
-| 27 | Mystery Wraps | 6 | s4 s4 s4 s4 s4 s4 s4 t4 | yes | 20 | 24 / 28 / 35 | 63% |
-| 28 | Mystery Wraps | 7 | s4 s4 s4 s4 s4 s4 s4 s4 s4 | yes | 21 | 26 / 29 / 36 | 63% |
-| 29 | Mystery Wraps | 6 | s4 s4 s4 s4 s4 s4 s4 t4 | yes | 18 | 22 / 24 / 30 | 80% |
-| 30 | Mystery Wraps | 7 | s4 s4 s4 s4 s4 s4 s4 s4 s4 | yes | 24 | 29 / 32 / 40 | 83% |
-| 31 | Padlocks | 4 | s4 s4 s4 s4 s4 s4 l4 |  | 12 | 12 / 16 / 20 | 0% |
-| 32 | Padlocks | 5 | s4 s4 s4 s4 s4 s4 s4 l4 |  | 14 | 15 / 19 / 23 | 17% |
-| 33 | Padlocks | 5 | s4 s4 s4 s4 s4 s4 l4 l4 |  | 13 | 14 / 17 / 21 | 93% |
-| 34 | Padlocks | 6 | s4 s4 s4 s4 s4 s4 s4 l4 |  | 16 | 17 / 21 / 25 | 95% |
-| 35 | Padlocks | 5 | s4 s4 s4 s4 s4 s4 t4 l4 |  | 15 | 16 / 19 / 23 | 68% |
-| 36 | Padlocks | 6 | s4 s4 s4 s4 s4 s4 s4 l4 l4 |  | 20 | 21 / 25 / 30 | 93% |
-| 37 | Padlocks | 6 | s4 s4 s4 s4 s4 s4 s4 l4 | yes | 17 | 21 / 24 / 30 | 100% |
-| 38 | Padlocks | 7 | s4 s4 s4 s4 s4 s4 s4 s4 l4 l4 |  | 18 | 19 / 22 / 26 | 97% |
-| 39 | Padlocks | 6 | s4 s4 s4 s4 s4 s4 s4 t4 l4 |  | 19 | 20 / 23 / 27 | 87% |
-| 40 | Padlocks | 7 | s4 s4 s4 s4 s4 s4 s4 s4 l4 l4 | yes | 22 | 27 / 29 / 36 | 100% |
-| 41 | Conveyor | 4 | s4 s4 s4 s4 s4 b4 |  | 10 | 10 / 14 / 17 | 27% |
-| 42 | Conveyor | 5 | s4 s4 s4 s4 s4 s4 b4 |  | 16 | 17 / 21 / 26 | 70% |
-| 43 | Conveyor | 5 | s4 s4 s4 s4 s4 s4 b6 |  | 14 | 15 / 19 / 23 | 52% |
-| 44 | Conveyor | 6 | s4 s4 s4 s4 s4 s4 s4 b6 |  | 19 | 20 / 25 / 30 | 62% |
-| 45 | Conveyor | 5 | s4 s4 s4 s4 s4 t4 b5 |  | 17 | 18 / 22 / 27 | 97% |
-| 46 | Conveyor | 6 | s4 s4 s4 s4 s4 s4 s4 b8 |  | 19 | 20 / 24 / 29 | 30% |
-| 47 | Conveyor | 6 | s4 s4 s4 s4 s4 s4 l4 b6 |  | 16 | 17 / 20 / 24 | 98% |
-| 48 | Conveyor | 7 | s4 s4 s4 s4 s4 s4 s4 s4 b8 |  | 23 | 24 / 29 / 34 | 60% |
-| 49 | Conveyor | 6 | s4 s4 s4 s4 s4 s4 b7 | yes | 18 | 22 / 24 / 30 | 100% |
-| 50 | Conveyor | 7 | s4 s4 s4 s4 s4 s4 s4 s4 l4 b9 |  | 23 | 24 / 28 / 32 | 65% |
-| 51 | Cubbies | 4 | s4 s4 s4 s4 s4 c2 |  | 9 | 9 / 12 / 15 | 43% |
-| 52 | Cubbies | 5 | s4 s4 s4 s4 s4 s4 c1 c1 |  | 17 | 18 / 23 / 28 | 90% |
-| 53 | Cubbies | 5 | s4 s4 s4 s4 s4 s4 c2 |  | 14 | 15 / 19 / 23 | 70% |
-| 54 | Cubbies | 6 | s4 s4 s4 s4 s4 s4 s4 c1 c2 |  | 20 | 21 / 26 / 32 | 93% |
-| 55 | Cubbies | 6 | s4 s4 s4 s4 s4 s4 s4 t4 c1 c1 |  | 18 | 19 / 23 / 28 | 98% |
-| 56 | Cubbies | 6 | s4 s4 s4 s4 s4 s4 s4 c2 c2 |  | 19 | 20 / 24 / 29 | 92% |
-| 57 | Cubbies | 6 | s4 s4 s4 s4 s4 s4 c1 c1 b4 |  | 20 | 21 / 25 / 30 | 100% |
-| 58 | Cubbies | 7 | s4 s4 s4 s4 s4 s4 s4 s4 l4 c1 c2 |  | 23 | 24 / 29 / 34 | 98% |
-| 59 | Cubbies | 6 | s4 s4 s4 s4 s4 s4 s4 c1 c1 | yes | 17 | 21 / 23 / 29 | 97% |
-| 60 | Cubbies | 7 | s4 s4 s4 s4 s4 s4 s4 s4 t4 l4 c2 c1 |  | 24 | 25 / 29 / 34 | 100% |
+| 2 | Tidy Up | 3 | s3 s3 s3 s3 |  | 7 | 7 / 10 / 12 | 30% |
+| 3 | Tidy Up | 4 | s3 s3 s3 s3 s3 s3 |  | 9 | 9 / 12 / 14 | 5% |
+| 4 | Tidy Up | 4 | s4 s4 s4 s4 s4 |  | 10 | 10 / 12 / 13 | 93% |
+| 5 | Tidy Up | 5 | s4 s4 s4 s4 s4 s4 s4 |  | 15 | 16 / 17 / 19 | 75% |
+| 6 | Tidy Up | 5 | s4 s4 s4 s4 s4 s4 |  | 16 | 17 / 18 / 19 | 100% |
+| 7 | Labels | 4 | s4 s4 s4 t4 s4 |  | 13 | 14 / 16 / 19 | 95% |
+| 8 | Labels | 5 | s4 s4 s4 s4 t4 s4 s4 |  | 13 | 14 / 16 / 18 | 57% |
+| 9 | Labels | 5 | s4 s4 s4 s4 s4 t4 s4 |  | 13 | 14 / 16 / 18 | 68% |
+| 10 | Labels | 5 | s4 s4 s4 s4 t4 s4 |  | 14 | 15 / 17 / 19 | 100% |
+| 11 | Labels | 6 | s4 s4 s4 s4 t4 t4 s4 s4 |  | 20 | 21 / 23 / 26 | 95% |
+| 12 | Labels | 6 | s4 s4 s4 s4 s4 t4 t4 s4 |  | 20 | 21 / 23 / 25 | 97% |
+| 13 | Labels | 6 | s4 s4 s4 s4 s4 t4 s4 |  | 20 | 21 / 23 / 25 | 100% |
+| 14 | Labels | 6 | s4 s4 s4 s4 t4 t4 s4 s4 |  | 21 | 22 / 23 / 25 | 100% |
+| 15 | Mystery Wraps | 4 | s4 s4 s4 s4 s4 | yes | 9 | 11 / 12 / 14 | 90% |
+| 16 | Mystery Wraps | 5 | s4 s4 s4 s4 s4 s4 | yes | 16 | 20 / 21 / 25 | 95% |
+| 17 | Mystery Wraps | 5 | s4 s4 s4 s4 s4 s4 s4 | yes | 14 | 17 / 18 / 21 | 22% |
+| 18 | Mystery Wraps | 5 | s4 s4 s4 s4 t4 s4 s4 | yes | 16 | 20 / 21 / 24 | 53% |
+| 19 | Mystery Wraps | 6 | s4 s4 s4 s4 s4 s4 s4 s4 | yes | 16 | 20 / 21 / 23 | 47% |
+| 20 | Mystery Wraps | 6 | s4 s4 s4 s4 s4 s4 s4 | yes | 19 | 23 / 24 / 27 | 100% |
+| 21 | Mystery Wraps | 6 | s4 s4 s4 s4 s4 t4 s4 s4 | yes | 20 | 24 / 25 / 28 | 85% |
+| 22 | Mystery Wraps | 7 | s4 s4 s4 s4 s4 s4 s4 s4 s4 | yes | 23 | 28 / 29 / 31 | 93% |
+| 23 | Padlocks | 4 | s4 s4 s4 s4 s4 l4 |  | 10 | 10 / 12 / 14 | 83% |
+| 24 | Padlocks | 5 | s4 s4 s4 s4 s4 s4 l4 |  | 13 | 14 / 16 / 18 | 93% |
+| 25 | Padlocks | 5 | s4 s4 s4 s4 s4 s4 l4 l4 |  | 13 | 14 / 16 / 18 | 92% |
+| 26 | Padlocks | 6 | s4 s4 s4 s4 s4 s4 s4 l4 | yes | 18 | 22 / 23 / 27 | 100% |
+| 27 | Padlocks | 6 | s4 s4 s4 s4 s4 t4 s4 l4 |  | 17 | 18 / 20 / 22 | 88% |
+| 28 | Padlocks | 6 | s4 s4 s4 s4 s4 s4 s4 l4 l4 |  | 19 | 20 / 22 / 24 | 100% |
+| 29 | Padlocks | 7 | s4 s4 s4 s4 s4 s4 s4 s4 l4 l4 |  | 20 | 21 / 23 / 25 | 100% |
+| 30 | Padlocks | 7 | s4 s4 s4 s4 s4 s4 s4 s4 l4 l4 | yes | 18 | 22 / 23 / 24 | 100% |
+| 31 | Conveyor | 4 | s4 s4 s4 s4 s4 b4 |  | 13 | 14 / 16 / 19 | 57% |
+| 32 | Conveyor | 5 | s4 s4 s4 s4 s4 b4 |  | 12 | 12 / 15 / 17 | 95% |
+| 33 | Conveyor | 5 | s4 s4 s4 s4 s4 s4 b6 |  | 15 | 16 / 18 / 21 | 57% |
+| 34 | Conveyor | 6 | s4 s4 s4 s4 s4 s4 b5 |  | 18 | 19 / 21 / 24 | 100% |
+| 35 | Conveyor | 5 | s4 s4 s4 t4 s4 b5 |  | 14 | 15 / 16 / 18 | 100% |
+| 36 | Conveyor | 6 | s4 s4 s4 s4 s4 s4 l4 b6 |  | 18 | 19 / 21 / 23 | 100% |
+| 37 | Conveyor | 6 | s4 s4 s4 s4 s4 s4 b7 | yes | 17 | 21 / 22 / 24 | 100% |
+| 38 | Conveyor | 7 | s4 s4 s4 s4 s4 s4 s4 l4 b8 |  | 23 | 24 / 26 / 28 | 100% |
+| 39 | Cubbies | 5 | s4 s4 s4 s4 s4 s4 c1 |  | 15 | 16 / 18 / 21 | 90% |
+| 40 | Cubbies | 5 | s4 s4 s4 s4 s4 s4 c1 c1 |  | 14 | 15 / 17 / 20 | 98% |
+| 41 | Cubbies | 6 | s4 s4 s4 s4 s4 s4 s4 c2 |  | 20 | 21 / 24 / 27 | 95% |
+| 42 | Cubbies | 6 | s4 s4 s4 s4 s4 t4 s4 c1 |  | 19 | 20 / 22 / 25 | 100% |
+| 43 | Cubbies | 6 | s4 s4 s4 s4 s4 s4 s4 l4 c1 c1 |  | 19 | 20 / 22 / 25 | 100% |
+| 44 | Cubbies | 6 | s4 s4 s4 s4 s4 s4 c1 b5 |  | 18 | 19 / 21 / 23 | 100% |
+| 45 | Cubbies | 7 | s4 s4 s4 s4 s4 s4 s4 s4 c1 c2 | yes | 23 | 28 / 29 / 32 | 100% |
+| 46 | Cubbies | 7 | s4 s4 s4 s4 s4 s4 t4 s4 l4 c2 |  | 24 | 25 / 27 / 29 | 100% |
+| 47 | Workshop | 6 | s4 s4 s4 s4 s4 t4 s4 | yes | 19 | 23 / 25 / 30 | 100% |
+| 48 | Workshop | 6 | s4 s4 s4 s4 s4 s4 s4 l4 c1 |  | 19 | 20 / 23 / 27 | 98% |
+| 49 | Workshop | 6 | s4 s4 s4 s4 t4 s4 b6 |  | 20 | 21 / 24 / 28 | 100% |
+| 50 | Workshop | 7 | s4 s4 s4 s4 s4 s4 s4 s4 l4 | yes | 24 | 29 / 30 / 36 | 100% |
+| 51 | Workshop | 6 | s4 s4 s4 s4 s4 s4 s4 s4 c1 c1 | yes | 20 | 24 / 25 / 30 | 97% |
+| 52 | Workshop | 7 | s4 s4 s4 s4 s4 s4 s4 c1 b7 |  | 24 | 25 / 28 / 32 | 100% |
+| 53 | Workshop | 7 | s4 s4 s4 s4 s4 t4 t4 s4 s4 l4 |  | 24 | 25 / 28 / 32 | 98% |
+| 54 | Workshop | 7 | s4 s4 s4 s4 s4 s4 t4 s4 s4 | yes | 23 | 28 / 29 / 33 | 92% |
+| 55 | Workshop | 7 | s4 s4 s4 s4 s4 s4 s4 l4 b6 | yes | 23 | 28 / 29 / 33 | 100% |
+| 56 | Workshop | 7 | s4 s4 s4 s4 s4 s4 t4 s4 l4 c2 |  | 24 | 25 / 27 / 30 | 100% |
+| 57 | Workshop | 8 | s4 s4 s4 s4 s4 s4 s4 s4 s4 s4 | yes | 27 | 33 / 34 / 38 | 93% |
+| 58 | Workshop | 8 | s4 s4 s4 s4 s4 s4 s4 s4 l4 b6 |  | 25 | 27 / 28 / 31 | 100% |
+| 59 | Workshop | 8 | s4 s4 s4 s4 s4 s4 s4 t4 s4 l4 | yes | 25 | 30 / 31 / 34 | 100% |
+| 60 | Workshop | 8 | s4 s4 s4 s4 s4 s4 s4 t4 s4 s4 l4 l4 c1 | yes | 27 | 33 / 34 / 36 | 100% |
