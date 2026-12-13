@@ -15,6 +15,7 @@ export function fresh() {
     seenIntro: 0, // highest chapter whose intro card was shown
     seenDaily: [], // chapters whose mechanic was introduced by a daily puzzle
     taught: 0, // times the "only part of the run fit" tip was shown
+    lessons: [], // one-line lessons already given ('lock', 'label')
     a11y: { cb: false, contrast: false, still: false }, // colour-blind labels, high contrast, reduced motion
     run: null, // the level in progress: { id, moves: [[i, j], ...], undos, extra, hints }
   };
@@ -46,6 +47,7 @@ export function sanitize(raw) {
   if (Number.isInteger(raw.seenIntro)) s.seenIntro = raw.seenIntro;
   if (Array.isArray(raw.seenDaily)) s.seenDaily = raw.seenDaily.filter(Number.isInteger).slice(0, 10);
   if (Number.isInteger(raw.taught)) s.taught = raw.taught;
+  if (Array.isArray(raw.lessons)) s.lessons = raw.lessons.filter((x) => typeof x === 'string' && x.length < 20).slice(0, 20);
   if (isObj(raw.a11y)) for (const k of ['cb', 'contrast', 'still']) if (typeof raw.a11y[k] === 'boolean') s.a11y[k] = raw.a11y[k];
   if (isObj(raw.run) && typeof raw.run.id === 'string' && Array.isArray(raw.run.moves)) {
     const moves = raw.run.moves.filter((m) => Array.isArray(m) && m.length === 2 && m.every(Number.isInteger));
@@ -55,7 +57,12 @@ export function sanitize(raw) {
       undos: Number.isInteger(raw.run.undos) ? raw.run.undos : 3,
       extra: Number.isInteger(raw.run.extra) ? raw.run.extra : 0,
       hints: Number.isInteger(raw.run.hints) ? raw.run.hints : 0,
-      ad: raw.run.ad === true, // "+5 moves" already bought this attempt
+      ad: raw.run.ad === true, // extra moves already bought this attempt
+      credit: Number.isInteger(raw.run.credit) && raw.run.credit >= 0 ? Math.min(raw.run.credit, 3) : 0, // paid hints with nothing to show, kept
+      helped: raw.run.helped === true, // a hint was shown: 2 stars at most
+      peeked: raw.run.peeked === true, // a wrap-opening move was undone: 2 stars at most
+      // a wrapped level's kind order for this attempt
+      perm: Array.isArray(raw.run.perm) && raw.run.perm.every(Number.isInteger) && new Set(raw.run.perm).size === raw.run.perm.length ? raw.run.perm : null,
       // wraps opened so far (an undo never closes them again): 0/1 per item, per spot
       hid: Array.isArray(raw.run.hid) && raw.run.hid.every((h) => Array.isArray(h) && h.every((x) => x === 0 || x === 1)) ? raw.run.hid : null,
     };

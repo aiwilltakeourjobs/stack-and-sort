@@ -8,6 +8,7 @@
 //   * frame-rate check: if animated frames average slower than 40 fps for ~2 s, drop to
 //     DPR 1 and switch shadows off
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 export function createWorld(stage, { lowEnd }) {
   const maxDpr = lowEnd ? 1.25 : 2;
@@ -261,6 +262,18 @@ export function createWorld(stage, { lowEnd }) {
     samples = 0;
     total = 0;
   }
+  // A soft studio reflection for the glossy theme (made once, on first use, from three's own
+  // procedural room: no image files).
+  let env = null;
+  function envMap() {
+    if (!env) {
+      const pm = new THREE.PMREMGenerator(renderer);
+      env = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+      pm.dispose();
+    }
+    return env;
+  }
+
   const start = () => renderer.setAnimationLoop(loop); // rAF: pauses in background tabs
   const stop = () => renderer.setAnimationLoop(null);
 
@@ -268,7 +281,7 @@ export function createWorld(stage, { lowEnd }) {
   resize();
 
   return {
-    renderer, scene, camera, frame, resize, toScreen, tween, killTweens, invalidate, setTheme, setStill, start, stop, onFrame,
+    renderer, scene, camera, frame, resize, toScreen, tween, killTweens, invalidate, setTheme, setStill, start, stop, onFrame, envMap,
     get still() {
       return still;
     },

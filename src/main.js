@@ -55,6 +55,11 @@ function area() {
     const side = document.body.classList.contains('side');
     const dock = rel($('dock'));
     const tipH = 0; // the tutorial line sits over the cell headroom, so it needs no room of its own
+    if (document.body.classList.contains('portrait') && !$('results').classList.contains('hidden')) {
+      // the results card sits low: frame the finished shelf in the space above it
+      const card = rel($('res-card'));
+      return { x: m, y: top, w: W - 2 * m, h: Math.max(80, card.y - top - m) };
+    }
     if (side) return { x: m, y: top + tipH, w: dock.x - 2 * m + 6, h: H - top - tipH - m };
     const inner = dock.y + 10; // the dock has padding: count from its contents
     return { x: m, y: top + tipH, w: W - 2 * m, h: inner - top - tipH - m };
@@ -139,14 +144,15 @@ function syncGameplay() {
 }
 
 /** Confetti: paper scraps in the piece colours, falling over `host` (none with reduced motion). */
-function confetti(host, n = 40) {
+function confetti(host, n = 40, sides = false) {
   if (app.still || !host) return;
   const cols = ['#d2553f', '#6fa36b', '#e3b23c', '#5679b8', '#f5b8cf', '#8b5ba6', '#3aa6a0', '#ee8a3a'];
   const frag = document.createDocumentFragment();
   for (let k = 0; k < n; k++) {
     const c = document.createElement('i');
     c.className = 'cf';
-    c.style.left = `${Math.random() * 100}%`;
+    const x = Math.random() * 100;
+    c.style.left = `${sides ? (x < 50 ? x * 0.36 : 82 + (x - 50) * 0.36) : x}%`; // sides: keep clear of the text
     c.style.background = cols[k % cols.length];
     c.style.setProperty('--dx', `${(Math.random() - 0.5) * 160}px`);
     c.style.setProperty('--rot', `${(Math.random() - 0.5) * 900}deg`);

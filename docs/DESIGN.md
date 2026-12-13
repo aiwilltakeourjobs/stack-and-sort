@@ -48,13 +48,14 @@ The CrazyGames "Sorting" tag holds about 59 games (checked 2026-12-12). The big 
 1. **Tap** (or **click**) a spot to pick up its top run, meaning every matching item on top.
 2. Tap another spot to put them down. That spot must be empty or have the same kind on top. As many items as fit go across; the rest stay.
 3. Tapping the same spot again puts the items back. A wrong target gives a small shake, and the move is not counted.
-4. When a spot holds K items of one kind (usually 4), it is **complete**: a ribbon ties it and it's frozen.
+4. When a spot holds K items of one kind (usually 4), it is **complete**: a ribbon with a small padlock ties it and it's locked in place (a one-line lesson says so the first time). A labelled kind only completes on its own label.
 5. When everything is in complete stacks, the level is won. A win banner (which never covers the board) gives 1–3 stars. Then you go to the next level.
 6. **Helpers:**
-   - **Undo:** 5 per attempt, and every finished stack gives one back (up to 9). An undo gives the move back. A rewarded ad gives +3 undos.
+   - **Undo:** 5 per attempt, reset by Restart, with no other refunds (so the count never jumps around). An undo gives the move back. A rewarded ad gives +3 undos. Undoing a move that opened a wrap caps that attempt at 2★ (you've peeked); a restart of a wrapped level shuffles its kinds, so every attempt is a fresh look.
    - **Restart:** always free.
-   - **Hint:** the solver's next best move, shown by glowing the source bay gold and the target green with an arc between them. Free on levels 1–5 and once on the daily. After that a rewarded ad buys a 3-move walk-through: each move is shown after you make the last one.
-7. **Out of moves** or **stuck** (no legal move): a banner offers Undo, Restart, or +5 moves for a rewarded ad (once per level attempt).
+   - **Hint:** the solver's next best move, shown by glowing the source bay gold and the target green with an arc between them. Free on levels 1–5 and once on the daily. After that a rewarded ad buys a 3-move walk-through: each move is shown after you make the last one. A hint caps that attempt at 2★ (the third star greys out). The solver looks for the way on **before** any ad is offered; if a paid hint somehow has nothing to show, it is kept as a free one.
+7. **Stuck (checked for free after every move):** as soon as the board can no longer be finished, an amber bar slides into the dock: "Stuck · Undo N / Restart". Undo N goes straight back to the last position that can still be finished and costs no undos. Dead positions have tiny search spaces (a few hundred states at most), so the check takes a few ms.
+8. **Out of moves** (still winnable): Undo, Restart, or "Watch ad: +N moves", where N is at least 5 and always enough to finish from there (once per attempt).
 
 Drag-and-drop works too: press on a spot, release over another. Keyboard: 1–9 and 0 pick spots, U undo, R restart, H hint, Esc pause.
 
@@ -96,11 +97,11 @@ Everything lives in `src/logic/`, with no Three.js, DOM or SDK imports, and is t
   1. Deal from a seed (shuffle K of each kind, then fill shelves, belt and specials).
   2. Redeal if a stack is already complete.
   3. Solve.
-  4. Measure the **trap rate**: the share of 60 random "casual player" playouts (they prefer matching moves and never undo their last move) that get stuck or run out of moves.
-  5. Out of 40 candidate seeds, pick the one at the level's difficulty percentile.
-- `tools/gen-levels.mjs` (`npm run levels`) writes the 60 levels to `src/logic/levels-data.js`, with the fewest moves, the limits and the trap rate, plus a readable table in `docs/LEVELS.md`. The levels are stored, not regenerated, so a code change can't silently alter them.
+  4. Measure the **stuck score**: playouts of a careful player (completes stacks first, then stacks onto a match, an empty spot last; never undoes their last move) who, like the game's stuck bar, learns at once when a move made the board unwinnable, takes it back and tries something else. The score is the average number of dead ends per clear (+3 for wandering off). It matches where round-2 testers hit walls (old L6, L7, L13, L20, L26–30 scored 4–8).
+  5. Out of 120 candidate seeds with the fewest moves in the level's range, keep the one whose stuck score is nearest the level's target (re-measured with 80 playouts).
+- `tools/gen-levels.mjs` (`npm run levels`) writes the 60 levels to `src/logic/levels-data.js`, with the fewest moves, the limits and the stuck score, plus a readable table in `docs/LEVELS.md`. The levels are stored, not regenerated, so a code change can't silently alter them.
 - The daily puzzle and the bonus levels are dealt at runtime by the same generator (`quickSolve`: optimal A\*, falling back to weighted A\* if a budget runs out). That takes ~35 ms, and tests run 400 days and bonus levels 61–120.
-- Hints use the same solver from the player's current position. If that position can't be solved, the hint says so and points to Undo.
+- Hints use the same solver from the player's current position. A dead position never gets a hint (or an ad): it gets the stuck bar.
 
 ## 5. First 60 seconds
 
@@ -115,14 +116,29 @@ Everything lives in `src/logic/`, with no Three.js, DOM or SDK imports, and is t
 
 ## 6. Difficulty curve
 
-Generated numbers are in `docs/LEVELS.md`. The fewest moves rise from 3 (L1) to 16 by L6, about 20 by the end of Labels, and 24–27 in the Workshop. Within a chapter the difficulty percentile climbs to the chapter's last level, the hardest. The move-limit slack tightens through each chapter and resets at the next mechanic. Levels 1–3 have trap rates ≤ 30%, and at least one level in 4–10 traps most casual playthroughs. Tests check both.
+Generated numbers are in `docs/LEVELS.md`. Tester round 2 found walls (L6, L7, L13, L14, L20, L26–30) and giveaways (L15–17, L23), so the curve is now set by a target stuck score per level (plan.js): each chapter opens gently with its new mechanic (about 0.4–0.6 dead ends per clear) and ends a notch harder than the last (1.2 for Tidy Up, rising to 2.6 at L60). Chapters 1–4 stay at 18 moves or fewer (most about 15: a one-coffee game); the brutal random deals are left to the optional bonus levels after 60. Labels now matter as goals (their kind must finish on them), and padlock levels get two free shelves. Tests check that every level is within 0.45 of its target, that nothing in L1–30 is above 2.0 or 18 moves, and that no level is more than 0.8 harder than the one before it in its chapter.
+
+Stars: 3★ is exactly the fewest moves (the results card's "fewest possible" and the 3★ target are the same number), except on wrapped levels, which allow the fewest + 20% because you can't see everything. 2★ is generous: about 60% of the way from there to the move limit.
+
+## 6a. Visible rules (tester round 2)
+
+Taught with pictures, not paragraphs:
+- **Capacity:** every bay shows a recessed slot on its back panel for each place, so the free room is visible at a glance.
+- **Labels:** the label hangs inside its own bay (never on a plank between two rows), the bay is tinted in its kind, each slot shows a ghost of the emblem that must finish there, and the plank's front edge is coloured. A full run of a labelled kind elsewhere gets no ribbon and the label bay nudges.
+- **Locked stacks:** the padlock on every ribbon, plus one line the first time a stack is finished (and whenever a finished stack is tapped).
+- **Chapter intro cards** draw the level's own emblems (label, padlock key) instead of naming them.
+- **Star cap:** when a hint or a peek caps the attempt, the third star in the top bar greys and tilts.
 
 ## 6b. Feel (tester round 1)
 
 - **Input:** taps made while a move animates are queued (up to a pick and a drop) and played right after, so nothing is lost.
-- **Finished stack:** the stack hugs in, a gold ribbon runs up its side, a bow pops on top with a burst of gold sparks, and an undo comes back.
+- **Finished stack:** the stack hugs in, a gold ribbon (with a small brass padlock) runs up its side, and a bow pops on top with a burst of gold sparks.
 - **Win:** every piece hops in a wave, then a centred results card appears over the finished shelf (play is over). It shows stars that pop in one by one, the title tied to the stars (3★ at the fewest: Spotless!, 3★: Perfect!, 2★: Neat!, 1★: Sorted!), a chapter progress bar, confetti, and Menu / Replay / Next.
-- **Chapter end (first clear of a chapter's last level):** a full-screen gold moment with the chapter's stars and what comes next.
+- **Chapter end (first clear of a chapter's last level):** the level's own results card first; its Next opens a full-screen gold moment with the chapter's stars and what comes next (confetti falls at the sides, clear of the text).
+- **Phones and tablets upright:** the results card sits low and the camera frames the finished shelf above it, ribbons in view. Its buttons are Menu and Replay side by side with Next full width below, so nothing clips at 768×1024.
+- **Desktop:** more than 5 bays always use two balanced rows (7 is 4 + 3, never one long skirting board), and no layout leaves a lone cell on a row.
+- **Glaze theme:** a clear-coat finish with a soft studio reflection (three's procedural RoomEnvironment, no image files), and a lacquered shelf.
+- **Helpers** don't grey out while a move animates; an Undo pressed then waits for the move to land.
 - **Out of moves:** the banner stays in the dock. The camera glides to make room, and the board keeps its size. "Watch ad: +5 moves" plays the ad with no second confirm. Restart starts a clean attempt, without the +5.
 - **Room:** a soft window light on the wall, and a potted plant beside the shelf whenever there is room for it.
 - **Accessibility (Settings):** colour-blind colours (an Okabe-Ito palette), high contrast (dark bays, white glowing emblems, black outlines), and reduced motion (short tweens, no hops, no confetti, no pulsing; also on with the system setting).

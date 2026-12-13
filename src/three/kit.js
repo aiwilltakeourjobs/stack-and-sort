@@ -132,6 +132,14 @@ export function emblemShapes(name) {
   return [circle(0, 0, 0.4)];
 }
 
+/** The same emblem as a flat SVG (for the HTML cards), in currentColor. */
+export function emblemSVG(name, cls = 'emb') {
+  const d = emblemShapes(name)
+    .map((sh) => sh.getPoints(10).map((p, i) => `${i ? 'L' : 'M'}${(p.x * 20 + 12).toFixed(1)} ${(12 - p.y * 20).toFixed(1)}`).join('') + 'Z')
+    .join('');
+  return `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}" fill="currentColor" fill-rule="nonzero"/></svg>`;
+}
+
 /** Raised emblem geometry, facing +Z, sitting on z = 0, `size` units across. */
 export function emblemGeometry(name, size, depth = 0.05) {
   const g = new THREE.ExtrudeGeometry(emblemShapes(name), {
@@ -203,7 +211,11 @@ function finishTexture(finish) {
 }
 
 /** Piece material for a theme: its own finish (gloss, grain, felt, speckle). Colour per instance. */
-export function itemMaterial(theme) {
+export function itemMaterial(theme, env = null) {
+  if (theme.finish === 'gloss') {
+    // glazed ceramic: a clear coat over the colour, with a soft studio reflection
+    return new THREE.MeshPhysicalMaterial({ roughness: 0.3, metalness: 0, color: 0xffffff, clearcoat: 1, clearcoatRoughness: 0.05, envMap: env, envMapIntensity: 0.75 });
+  }
   const map = typeof document !== 'undefined' ? finishTexture(theme.finish) : null;
   return new THREE.MeshStandardMaterial({ roughness: theme.rough, metalness: theme.metal, color: 0xffffff, map, bumpMap: theme.finish === 'felt' ? map : null, bumpScale: 0.6 });
 }

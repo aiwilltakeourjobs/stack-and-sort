@@ -3,11 +3,11 @@
 // gameplayStart/Stop: main.js syncs it from game.playing (on the game screen, no modal, not
 // over, no ad). Saves: the run (moves so far) after every move, so a reload resumes the level.
 import cg from '@cg';
-import { FREE_UNDOS, MAX_UNDOS, AD_UNDOS, AD_MOVES, FREE_HINT_UNTIL, HINT_MOVES, FIRST_AD_LEVEL, AD_EVERY_WINS, AD_MIN_GAP_MS } from './config.js';
-import { applyMove, canTake, cloneStacks, completedTypes, isCompleteStack, isSolved, isStuck, moveCount, revealTops, topRun } from './logic/rules.js';
+import { FREE_UNDOS, AD_UNDOS, AD_MOVES, FREE_HINT_UNTIL, HINT_MOVES, FIRST_AD_LEVEL, AD_EVERY_WINS, AD_MIN_GAP_MS } from './config.js';
+import { applyMove, canTake, cloneStacks, completedTypes, isCompleteStack, isSolved, moveCount, revealTops, taggedKinds, topRun } from './logic/rules.js';
 import { quickSolve } from './logic/solver.js';
-import { starsFor } from './logic/generator.js';
-import { getLevel, getDaily, MAIN_LEVELS, mechanicsOf } from './logic/levels.js';
+import { starsFor, solvable } from './logic/generator.js';
+import { getLevel, getDaily, MAIN_LEVELS, mechanicsOf, permuteKinds, randomPerm } from './logic/levels.js';
 import { chapterOf, CHAPTERS } from './logic/plan.js';
 import { getSave, persist } from './save.js';
 import { setStars, recordDaily, levelsDone, starsOf, totalStars, nextLevel } from './save-schema.js';
@@ -17,6 +17,14 @@ import { icon, stars as starsHtml, HAND } from './icons.js';
 
 const $ = (id) => document.getElementById(id);
 const kindName = (k) => KINDS[k].name;
+const cap1 = (w) => w[0].toUpperCase() + w.slice(1);
+/** How many wraps a move opened (hidden flags before -> after). */
+function wrapsOpened(before, after) {
+  if (!before || !after) return 0;
+  let n = 0;
+  before.forEach((h, i) => h.forEach((x, k) => x && after[i] && after[i][k] === false && n++));
+  return n;
+}
 
 export class Game {
   constructor(app) {
@@ -29,13 +37,22 @@ export class Game {
     $('b-hint').onclick = () => this.hint();
   }
 
+  /** The level as played: wrapped levels get their kinds shuffled on every new attempt, so a
+   *  restart is a fresh look under the wraps (the layout and the fewest moves stay the same). */
+  setPerm(perm) {
+    this.perm = perm !== undefined ? perm : this.base.hidden ? randomPerm(this.base.types) : null;
+    this.lv = permuteKinds(this.base, this.perm);
+  }
+
   // ---------------------------------------------------------------- start / leave
   start({ mode = 'level', level = 1, date = null } = {}) {
     this.mode = mode;
     this.levelN = level;
     this.dateKey = date;
-    this.lv = mode === 'daily' ? getDaily(date) : getLevel(level);
+    this.base = mode === 'daily' ? getDaily(date) : getLevel(level);
     this.runId = mode === 'daily' ? `D${date}` : `L${level}`;
+    const saved = getSave().run;
+    this.setPerm(saved && saved.id === this.runId && Array.isArray(saved.perm) && saved.perm.length === this.base.types ? saved.perm : undefined);
     this.active = true;
     this.leaving = false;
     this.nav = (this.nav || 0) + 1; // stale async work (ads, Next) checks this before acting
@@ -58,7 +75,7 @@ export class Game {
       if (mode === 'level') save.seenIntro = ch.id;
       else save.seenDaily = [...new Set([...save.seenDaily, ...intros.map((c) => c.id)])];
       persist();
-      this.app.modal('intro', { chapters: intros, daily: mode === 'daily', onClose: () => this.startPlay() }); // before show(): no gameplayStart blip
+      this.app.modal('intro', { chapters: intros, daily: mode === 'daily', lv: this.lv, onClose: () => this.startPlay() }); // before show(): no gameplayStart blip
     }
     this.app.show('game');
     this.renderHud();
@@ -99,7 +116,12 @@ export class Game {
     this.undos = FREE_UNDOS;
     this.extra = 0;
     this.hints = 0;
+    this.hintCredit = 0; // a paid hint that found nothing to show is kept for later
     this.hintPlan = 0; // moves left in a paid hint walk-through
+    this.helped = false; // a hint was shown this attempt: 2 stars at most
+    this.peeked = false; // a move that opened a wrap was undone: 2 stars at most
+    this.rescue = 0; // stuck: how many moves back the board can be finished again
+    this.capTold = false;
     this.queue = []; // taps made while a move was animating
     this.adMovesUsed = false;
     this.sel = null;
@@ -118,12 +140,17 @@ export class Game {
         this.resetState();
         return;
       }
-      this.history.push({ i, j, n });
+      const before = this.hidden;
       this.hidden = revealTops(this.stacks, this.hidden);
+      this.history.push({ i, j, n, rev: wrapsOpened(before, this.hidden) });
     }
-    this.undos = run.undos;
+    this.undos = Math.min(run.undos, FREE_UNDOS + AD_UNDOS * 3);
     this.extra = run.extra;
     this.hints = run.hints;
+    this.hintCredit = run.credit || 0;
+    this.helped = !!run.helped;
+    this.peeked = !!run.peeked;
+    this.capTold = this.helped || this.peeked;
     this.adMovesUsed = !!run.ad;
     const hid = run.hid;
     if (this.hidden && hid && hid.length === this.stacks.length && hid.every((h, i) => h.length === this.stacks[i].length)) {
@@ -131,7 +158,7 @@ export class Game {
     }
     this.doneTypes = completedTypes(this.lv, this.stacks);
     if (isSolved(this.lv, this.stacks)) this.resetState(); // finished but not recorded: play it again
-    else if (isStuck(this.lv, this.stacks)) this.over = 'stuck';
+    else if (this.deadNow()) this.over = 'dead';
     else if (this.left <= 0) this.over = 'moves';
   }
 
@@ -143,6 +170,10 @@ export class Game {
       undos: this.undos,
       extra: this.extra,
       hints: this.hints,
+      credit: this.hintCredit,
+      helped: this.helped,
+      peeked: this.peeked,
+      perm: this.perm,
       ad: this.adMovesUsed,
       hid: this.hidden ? this.hidden.map((h) => h.map((x) => (x ? 1 : 0))) : null,
     };
@@ -159,7 +190,32 @@ export class Game {
     return this.limit - this.used;
   }
   freeHint() {
+    if (this.hintCredit > 0) return true;
     return this.mode === 'daily' ? this.hints === 0 : this.levelN <= FREE_HINT_UNTIL;
+  }
+  /** Most stars this attempt can still earn: a hint or a peek under a wrap caps it at 2. */
+  get cap() {
+    return this.helped || this.peeked ? 2 : 3;
+  }
+
+  /** Proven unwinnable from here? (Dead positions have tiny search spaces, so this is quick;
+   *  when the search runs out of budget we say nothing rather than guess.) */
+  deadNow() {
+    if (solvable(this.lv, this.stacks) !== false) {
+      this.rescue = 0;
+      return false;
+    }
+    // how far back the board can be finished again
+    const s = cloneStacks(this.stacks);
+    let k = 0;
+    for (let h = this.history.length - 1; h >= 0; h--) {
+      const { i, j, n } = this.history[h];
+      for (let q = 0; q < n; q++) s[i].push(s[j].pop());
+      k++;
+      if (solvable(this.lv, s) !== false) break;
+    }
+    this.rescue = k;
+    return true;
   }
 
   // ---------------------------------------------------------------- HUD
@@ -181,8 +237,12 @@ export class Game {
     const left = Math.max(0, this.left);
     $('m-left').textContent = String(left);
     $('moves').classList.toggle('low', left <= 3 && !this.over);
-    const now = this.over === 'won' ? this.earned : this.used < lv.par3 ? 3 : this.used < lv.par2 ? 2 : this.used < this.limit ? 1 : 0;
+    // the most stars still possible (one more move from here)
+    const best = this.used < lv.par3 ? 3 : this.used < lv.par2 ? 2 : this.used < this.limit ? 1 : 0;
+    const now = this.over === 'won' ? this.earned : Math.min(best, this.cap);
     $('m-stars').innerHTML = starsHtml(now);
+    $('m-stars').classList.toggle('capped', this.cap < 3 && this.over !== 'won');
+    $('m-stars').title = this.cap < 3 ? (this.helped ? 'A hint was used: 2 stars at most this try' : 'You peeked under a wrap: 2 stars at most this try') : '';
     const until = now === 3 ? lv.par3 : now === 2 ? lv.par2 : this.limit;
     $('m-goal').textContent = this.over === 'won' ? 'earned' : now ? `in ${until} or fewer` : 'no moves left';
     const pu = $('p-undo');
@@ -192,9 +252,9 @@ export class Game {
     const free = this.freeHint();
     ph.textContent = free ? 'FREE' : 'AD';
     ph.className = 'pill ' + (free ? 'free' : 'ad');
-    $('b-undo').disabled = !this.history.length || this.busy;
-    $('b-restart').disabled = !this.history.length || this.busy;
-    $('b-hint').disabled = this.busy;
+    // not greyed out while a move animates (that flickered): a press then waits its turn
+    $('b-undo').disabled = !this.history.length;
+    $('b-restart').disabled = !this.history.length;
     $('b-undo').setAttribute('aria-label', `Undo (${this.undos > 0 ? `${this.undos} left` : 'watch an ad'})`);
     $('b-hint').setAttribute('aria-label', `Hint (${free ? 'free' : 'watch an ad'})`);
   }
@@ -264,7 +324,7 @@ export class Game {
       } else if (this.stacks[i].length) {
         this.app.board.nudge(i);
         sfx('error', 0.35);
-        if (isCompleteStack(spec, this.stacks[i], this.lv.K)) this.app.toast('That stack is finished. Nice!', 1400);
+        if (isCompleteStack(spec, this.stacks[i], this.lv.K, this.lv)) this.app.toast('Finished stacks are locked in place.', 1800);
       }
       return;
     }
@@ -293,7 +353,7 @@ export class Game {
       else if (spec.kind === 'lock' && !this.doneTypes.has(spec.key)) why = `Locked: finish a stack of ${kindName(spec.key)}s first.`;
       else if (spec.kind === 'tag' && spec.tag !== t) why = `That shelf is labelled for ${kindName(spec.tag)}s only.`;
       else if (this.stacks[j].length >= spec.cap) why = 'That spot is full.';
-      else if (isCompleteStack(spec, this.stacks[j], this.lv.K)) why = 'That stack is finished.';
+      else if (isCompleteStack(spec, this.stacks[j], this.lv.K, this.lv)) why = 'That stack is finished and locked.';
       this.app.board.nudge(j);
       sfx('error', 0.35);
       this.app.toast(why, 1800);
@@ -322,17 +382,19 @@ export class Game {
     sfx(`place${1 + (this.used % 3)}`, 0.7);
     if (this.split) this.teachSplit(this.split);
     const before = this.doneTypes;
+    const hid = this.hidden;
     this.hidden = revealTops(this.stacks, this.hidden);
+    this.history[this.history.length - 1].rev = wrapsOpened(hid, this.hidden);
     this.doneTypes = completedTypes(this.lv, this.stacks);
     for (const k of b.syncHidden(this.hidden)) b.pop(k);
     this.busy = false;
-    if (isCompleteStack(this.lv.specs[j], this.stacks[j], this.lv.K)) {
+    if (isCompleteStack(this.lv.specs[j], this.stacks[j], this.lv.K, this.lv)) {
       sfx('tie', 0.7);
       b.tie(j);
-      if (this.undos < MAX_UNDOS && !isSolved(this.lv, this.stacks)) {
-        this.undos++; // every finished stack earns an undo back
-        this.app.pulse('b-undo');
-      }
+      this.teachOnce('lock', 'Finished stacks are locked in place.', 2600, this.mode === 'daily' || this.levelN >= 2);
+    } else if (this.stacks[j].length === this.lv.K && this.stacks[j].every((x) => x === this.stacks[j][0]) && taggedKinds(this.lv).has(this.stacks[j][0])) {
+      this.teachOnce('label', `${cap1(kindName(this.stacks[j][0]))}s finish on their own label.`, 2800);
+      b.nudge(this.lv.specs.findIndex((sp) => sp.kind === 'tag' && sp.tag === this.stacks[j][0]));
     }
     const opened = this.lv.specs.map((_, k) => k).filter((k) => this.lv.specs[k].kind === 'lock' && this.doneTypes.has(this.lv.specs[k].key) && !before.has(this.lv.specs[k].key));
     if (opened.length) {
@@ -342,7 +404,7 @@ export class Game {
     }
     this.refreshHud();
     if (isSolved(this.lv, this.stacks)) return this.win();
-    if (isStuck(this.lv, this.stacks)) return this.lose('stuck'); // first: extra moves can't help a dead board
+    if (this.deadNow()) return this.lose('dead'); // first: extra moves can't help a dead board
     if (this.left <= 0) return this.lose('moves');
     if (this.hintPlan > 0) this.showHint(true); // a paid hint walks on to the next move
     this.updateTutorial();
@@ -354,8 +416,25 @@ export class Game {
     const q = this.queue.splice(0);
     for (const i of q) {
       if (this.busy || !this.playing) break;
-      this.pressSpot(i);
+      if (i === 'undo') this.undo();
+      else this.pressSpot(i);
     }
+  }
+
+  /** A one-line lesson, the first time it matters (once per player). */
+  teachOnce(key, msg, ms = 2600, when = true) {
+    const s = getSave();
+    if (!when || (s.lessons || []).includes(key)) return;
+    s.lessons = [...(s.lessons || []), key];
+    persist();
+    this.app.toast(msg, ms);
+  }
+
+  /** The star cap just applied: say so once per attempt (the third star greys out too). */
+  tellCap() {
+    if (this.capTold || this.cap === 3) return;
+    this.capTold = true;
+    this.app.toast(this.helped ? 'Hint used: this try can earn 2 stars at most.' : 'You peeked under a wrap: this try can earn 2 stars at most.', 3000);
   }
 
   /** Teaching by doing: the first times a run only partly fits, say what happened. */
@@ -369,21 +448,49 @@ export class Game {
 
   // ---------------------------------------------------------------- helpers
   undo() {
-    if (this.busy || !this.history.length || this.over === 'won') return;
+    if (this.busy) {
+      if (this.history.length && !this.queue.includes('undo')) this.queue.push('undo'); // after the move lands
+      return;
+    }
+    if (!this.history.length || this.over === 'won') return;
     if (this.undos <= 0) return this.offerAd('undo');
     const wasOver = this.over;
-    const { i, j, n } = this.history.pop();
-    for (let k = 0; k < n; k++) this.stacks[i].push(this.stacks[j].pop());
+    this.takeBack(1);
     this.undos--;
     this.afterRewind(wasOver);
+  }
+
+  /** Take back the last k moves (no undo is used up: the stuck bar's rescue calls this too). */
+  takeBack(k) {
+    for (let q = 0; q < k && this.history.length; q++) {
+      const { i, j, n, rev } = this.history.pop();
+      for (let m = 0; m < n; m++) this.stacks[i].push(this.stacks[j].pop());
+      if (rev) this.peeked = true; // you saw what was under the wrap
+    }
+  }
+
+  /** Stuck: go back to the last position that can still be finished. Free: the game said so. */
+  rescueBack() {
+    if (this.busy || this.over !== 'dead') return;
+    const k = this.rescue || 1;
+    if (k >= this.history.length) return this.restart();
+    this.takeBack(k);
+    this.afterRewind('dead');
   }
 
   restart() {
     if (this.busy || this.over === 'won' || !this.history.length) return;
     const wasOver = this.over;
-    const { undos, hints } = this;
-    this.resetState(); // a new attempt: the +5 moves don't carry over (and can be bought again)
-    Object.assign(this, { undos: Math.max(undos, FREE_UNDOS), hints });
+    const { undos, hints, hintCredit } = this;
+    this.resetState(); // a new attempt: the extra moves and the star cap don't carry over
+    Object.assign(this, { undos: Math.max(undos, FREE_UNDOS), hints, hintCredit }); // undos bought with an ad stay
+    if (this.base.hidden) {
+      // a fresh look under the wraps: new kinds in the same layout
+      this.setPerm(undefined);
+      this.resetState();
+      Object.assign(this, { undos: Math.max(undos, FREE_UNDOS), hints, hintCredit });
+      this.app.board.build(this.lv, this.stacks, this.hidden, this.app.area());
+    }
     this.afterRewind(wasOver, true);
   }
 
@@ -392,6 +499,7 @@ export class Game {
       // hidden flags: wraps never close again once opened, so only recompute what is on top
       this.hidden = revealTops(this.stacks, this.hidden);
     }
+    this.rescue = 0;
     this.doneTypes = completedTypes(this.lv, this.stacks);
     this.over = null;
     this.sel = null;
@@ -404,39 +512,51 @@ export class Game {
     b.refreshShelf(); // padlocks follow the stacks (an undo can close one again)
     this.hideBanner();
     this.refreshHud();
+    if (!full && this.deadNow()) return this.lose('dead'); // one undo wasn't enough: still stuck
     if (wasOver) this.app.syncGameplay();
     this.updateTutorial();
+    this.tellCap();
   }
 
   hint() {
     if (this.busy || this.over) return;
     if (this.hintPlan > 0) return this.showHint(true); // already walking through: show it again
+    // never offer (or charge for) a hint that doesn't exist: look for the way on first
+    const res = quickSolve(this.lv, this.stacks);
+    if (!res.solved) {
+      if (this.deadNow()) return this.lose('dead');
+      return this.app.toast('No hint found from here. Try a move or two first.', 2600);
+    }
     if (!this.freeHint()) return this.offerAd('hint');
+    if (this.hintCredit > 0) this.hintCredit--;
     this.hints++;
     this.hintTotal = 1;
     this.hintPlan = 1;
     this.persistRun();
-    this.showHint();
+    this.showHint(false, res);
   }
 
-  /** Glow the next best move's source and target bays, with an arc between them. */
-  showHint(cont = false) {
-    this.refreshHud();
-    const res = quickSolve(this.lv, this.stacks);
-    if (!res.solved) {
+  /** Glow the next best move's source and target bays, with an arc between them.
+   *  Returns false if there was nothing to show (the caller then gives the hint back). */
+  showHint(cont = false, res = quickSolve(this.lv, this.stacks)) {
+    if (!res.solved || !res.moves.length) {
       this.hintPlan = 0;
-      this.app.toast("This can't be finished from here any more. Undo a few moves, or restart.", 3600);
-      return;
+      if (this.deadNow()) this.lose('dead');
+      return false;
     }
+    this.helped = true;
+    this.refreshHud();
     if (!cont && res.moves.length > this.left) this.app.toast(`Finishing takes ${res.moves.length} moves from here, more than you have left. Try Undo.`, 3600);
+    else if (!cont) this.tellCap();
     const [i, j] = res.moves[0];
     if (this.sel !== null) this.select(null);
     this.clearHint();
     this.app.board.showHint(i, j);
     this.hintMove = [i, j];
     const total = this.hintTotal || 1;
-    if (total > 1) this.app.toast(`Hint: move ${total - this.hintPlan + 1} of ${total}`, 2200);
+    if (total > 1 && cont) this.app.toast(`Hint: move ${total - this.hintPlan + 1} of ${total}`, 2200);
     this.hintPlan--;
+    return true;
   }
 
   /** The hand: taps each spot in turn, looping. */
@@ -524,9 +644,15 @@ export class Game {
   }
 
   // ---------------------------------------------------------------- ads
+  /** Extra moves an ad gives: enough to finish from here (at least AD_MOVES). */
+  adMoves() {
+    const res = quickSolve(this.lv, this.stacks);
+    return Math.max(AD_MOVES, res.solved ? res.moves.length - Math.max(0, this.left) : AD_MOVES);
+  }
+
   offerAd(kind) {
     if (this.busy) return;
-    const label = { undo: `${AD_UNDOS} more undos`, hint: `a ${HINT_MOVES}‑move hint`, moves: `${AD_MOVES} more moves` }[kind];
+    const label = { undo: `${AD_UNDOS} more undos`, hint: `a ${HINT_MOVES}‑move hint`, moves: `${this.adMoves()} more moves` }[kind];
     const why = {
       undo: "You've used this level's free undos.",
       hint: this.mode === 'daily' ? `Your free hint for today is used. This one walks you through your next ${HINT_MOVES} moves.` : `Hints are free on levels 1-${FREE_HINT_UNTIL}. This one walks you through your next ${HINT_MOVES} moves.`,
@@ -546,7 +672,8 @@ export class Game {
         this.undos += AD_UNDOS;
         this.app.toast(`+${AD_UNDOS} undos`);
       } else if (kind === 'moves') {
-        this.extra += AD_MOVES;
+        const add = this.adMoves();
+        this.extra += add;
         this.adMovesUsed = true;
         if (this.over === 'moves') {
           this.over = null;
@@ -554,12 +681,17 @@ export class Game {
           this.app.syncGameplay();
           this.updateTutorial();
         }
-        this.app.toast(`+${AD_MOVES} moves`);
+        this.app.toast(`+${add} moves`);
       } else if (kind === 'hint') {
         this.hints++;
         this.hintTotal = HINT_MOVES;
         this.hintPlan = HINT_MOVES;
-        this.showHint();
+        if (this.over || !this.showHint()) {
+          // nothing to show after all: never eat an ad, keep it for the next press
+          this.hintPlan = 0;
+          this.hintCredit++;
+          this.app.toast('No hint to show here, so that one is saved for later.', 3000);
+        }
       }
       this.persistRun();
       this.refreshHud();
@@ -585,7 +717,7 @@ export class Game {
     this.hideTip();
     this.clearHint();
     this.app.syncGameplay();
-    const stars = Math.max(1, starsFor(this.lv, this.used)); // bonus moves from an ad still give 1 star
+    const stars = Math.min(this.cap, Math.max(1, starsFor(this.lv, this.used))); // bonus moves from an ad still give 1 star
     this.earned = stars;
     const s = getSave();
     const before = totalStars(s);
@@ -612,8 +744,7 @@ export class Game {
     const nav = this.nav;
     setTimeout(() => {
       if (!this.active || this.nav !== nav || this.over !== 'won') return;
-      if (this.chapterDone) this.showChapterEnd();
-      else this.showBanner(true);
+      this.showBanner(true); // the level's own card first; a finished chapter comes after it
     }, this.app.still ? 250 : 900);
   }
 
@@ -642,10 +773,10 @@ export class Game {
     $('ce-next').textContent = this.levelN < MAIN_LEVELS ? `Next up: ${next.name}. ${next.intro}` : 'Every chapter done. Bonus levels are open: a new shelf every time.';
     const el = $('chapter-end');
     el.classList.remove('hidden');
-    this.app.confetti(el, 70);
+    this.app.confetti(el, 70, true);
     $('ce-go').onclick = () => {
       el.classList.add('hidden');
-      this.showBanner(true);
+      this.next();
     };
     setTimeout(() => $('ce-go').focus({ preventScroll: true }), 60);
   }
@@ -662,7 +793,7 @@ export class Game {
     const lv = this.lv, st = this.earned;
     const perfect = this.used <= lv.opt;
     const title = this.mode === 'daily' ? 'Daily done!' : st === 3 ? (perfect ? 'Spotless!' : 'Perfect!') : st === 2 ? 'Neat!' : 'Sorted!';
-    let sub = `${this.used} moves · ` + (perfect ? 'the fewest possible' : st < 3 ? `3 stars takes ${lv.par3}` : `the fewest is ${lv.opt}`);
+    let sub = `${this.used} moves · ` + (perfect && st === 3 ? 'the fewest possible' : this.cap < 3 && this.used <= lv.par3 ? (this.helped ? 'with a hint: 2 stars at most' : 'after a peek: 2 stars at most') : st < 3 ? `3 stars takes ${lv.par3}` : `the fewest is ${lv.opt}`);
     const btns = [];
     let kicker = '', pct = null, ptext = '';
     if (this.mode === 'daily') {
@@ -685,7 +816,7 @@ export class Game {
       } else kicker = `Bonus level ${this.levelN}`;
       btns.push(btn('Menu', 'sq-ish', 'home', () => this.app.go('menu')));
       btns.push(btn('Replay', '', 'restart', () => this.replayLevel()));
-      btns.push(btn('Next', 'gold', 'next', () => this.next()));
+      btns.push(btn('Next', 'gold next', 'next', () => (this.chapterDone && fresh ? this.showChapterEnd() : this.next())));
     }
     $('res-kicker').textContent = kicker;
     $('res-title').textContent = title;
@@ -700,20 +831,21 @@ export class Game {
     el.classList.toggle('fresh', !!fresh);
     el.classList.remove('hidden');
     $('helpers').classList.add('hidden'); // play is over: the card's buttons are the way on
+    if (document.body.classList.contains('portrait')) this.app.refit(true); // the shelf moves up, in view
     if (fresh) {
       this.app.confetti($('confetti'), st * 18);
-      if (this.chapterDone && this.levelN < MAIN_LEVELS) {
-        /* the chapter moment already said it */
-      } else if (this.unlockedTheme) this.app.toast(`New shelf theme unlocked: ${this.unlockedTheme.name}! Pick it from the menu.`, 4200);
+      if (this.unlockedTheme) this.app.toast(`New shelf theme unlocked: ${this.unlockedTheme.name}! Pick it from the menu.`, 4200);
       else if (this.mode === 'level' && this.levelN === 3) this.app.toast('Stars unlock new shelf themes.', 3600);
       setTimeout(() => btns[btns.length - 1]?.focus({ preventScroll: true }), 50);
     }
   }
 
   hideResults() {
+    const was = !$('results').classList.contains('hidden');
     $('results').classList.add('hidden');
     $('chapter-end').classList.add('hidden');
     $('helpers').classList.remove('hidden');
+    if (was && this.active && document.body.classList.contains('portrait')) this.app.refit(true);
   }
 
   /** The result banner: in the dock (bottom bar or right column), never over the shelves. */
@@ -728,23 +860,31 @@ export class Game {
       return b;
     };
     const btns = [];
-    const title = this.over === 'moves' ? 'Out of moves' : 'No moves left';
-    const sub = this.over === 'moves' ? 'Undo, restart, or get a few more moves.' : 'Nothing fits anywhere. Undo or restart.';
-    btns.push(btn(this.undos > 0 ? `Undo (${this.undos})` : 'Undo (ad)', 'blue', 'undo', () => this.undo()));
-    btns.push(btn('Restart', '', 'restart', () => this.restart()));
-    if (this.over === 'moves' && !this.adMovesUsed) btns.push(btn(`Watch ad: +${AD_MOVES} moves`, 'green', 'ad', () => this.watchAd('moves'))); // labelled: no second confirm
+    const dead = this.over === 'dead';
+    const title = dead ? 'Stuck' : 'Out of moves';
+    const sub = dead ? "This shelf can't be finished from here." : 'Undo, restart, or get a few more moves.';
+    if (dead) {
+      // the free way out: straight back to the last position that can still be finished
+      if (this.rescue < this.history.length) btns.push(btn(`Undo ${this.rescue}`, 'blue', 'undo', () => this.rescueBack()));
+      btns.push(btn('Restart', '', 'restart', () => this.restart()));
+    } else {
+      btns.push(btn(this.undos > 0 ? `Undo (${this.undos})` : 'Undo (ad)', 'blue', 'undo', () => this.undo()));
+      btns.push(btn('Restart', '', 'restart', () => this.restart()));
+      if (!this.adMovesUsed) btns.push(btn(`Watch ad: +${this.adMoves()} moves`, 'green', 'ad', () => this.watchAd('moves'))); // labelled: no second confirm
+    }
     $('bn-title').textContent = title;
     $('bn-stars').innerHTML = '';
     $('bn-sub').textContent = sub;
     $('bn-btns').replaceChildren(...btns);
     const banner = $('banner');
     banner.classList.add('lose');
+    banner.classList.toggle('stuck', dead);
     banner.classList.remove('hidden');
     $('helpers').classList.add('hidden');
     if (!fresh) banner.style.animation = 'none';
     else banner.style.animation = '';
     this.app.refit(true); // the out-of-moves banner: the camera glides, the board never jumps
-    if (fresh) setTimeout(() => btns[btns.length - 1]?.focus({ preventScroll: true }), 50);
+    if (fresh) setTimeout(() => btns[dead ? 0 : btns.length - 1]?.focus({ preventScroll: true }), 50);
   }
 
   hideBanner() {
@@ -804,7 +944,7 @@ export class Game {
     const res = quickSolve(this.lv, this.stacks);
     if (!res.solved) return 'unsolvable from here';
     for (const [i, j] of res.moves) {
-      this.history.push({ i, j, n: applyMove(this.lv, this.stacks, i, j) });
+      this.history.push({ i, j, n: applyMove(this.lv, this.stacks, i, j), rev: 0 });
       this.hidden = revealTops(this.stacks, this.hidden);
     }
     this.doneTypes = completedTypes(this.lv, this.stacks);

@@ -4,7 +4,7 @@
 // for the daily puzzle and the bonus levels after 60, with the same checks.
 import { rng, randInt, shuffle } from './rng.js';
 import { applyMove, cloneStacks, isCompleteStack, isSolved, legalMoves } from './rules.js';
-import { solve, quickSolve } from './solver.js';
+import { solve, quickSolve, stateKey } from './solver.js';
 
 /**
  * params: { types, K, filled, empty, tags, locks, cubbies: [caps], belt, hidden: 'none'|'some'|'all' }
@@ -60,7 +60,7 @@ export function deal(params, seed) {
     stacks.push(beltItems);
   }
   const p = { K, types, specs, stacks, hidden: null };
-  if (stacks.some((s, i) => isCompleteStack(specs[i], s, K))) return null;
+  if (stacks.some((s, i) => isCompleteStack(specs[i], s, K, p))) return null;
   if (hidden !== 'none') p.hidden = hideItems(p, hidden);
   return p;
 }
@@ -81,12 +81,17 @@ export function hideItems(p, mode) {
   });
 }
 
-/** Move limit and star thresholds from the optimal move count (whole numbers). */
+/**
+ * Move limit and star thresholds from the optimal move count (whole numbers).
+ * 3 stars: exactly the fewest possible (so the card's "fewest" and the 3-star target are the
+ * same number), except with wraps, where you can't see everything: the fewest + 20%.
+ * 2 stars: generous, most of the way from there to the limit.
+ */
 export function limitsFor(opt, { slack = 0.5, hidden = false } = {}) {
   const s = slack + (hidden ? 0.15 : 0); // a little more room when you can't see everything
   const limit = opt + Math.max(3, Math.ceil(opt * s));
-  const par3 = opt + (hidden ? Math.ceil(opt * 0.2) : Math.floor(opt * 0.08));
-  const par2 = Math.min(limit - 1, Math.max(par3 + 1, opt + Math.ceil((limit - opt) / 2)));
+  const par3 = hidden ? Math.min(limit - 2, opt + Math.ceil(opt * 0.2)) : opt;
+  const par2 = Math.min(limit - 1, par3 + Math.max(1, Math.ceil((limit - par3) * 0.6)));
   return { limit, par3, par2 };
 }
 
@@ -131,23 +136,86 @@ export function trapRate(p, limit, playouts = 60, seed = 1) {
 }
 
 /**
+ * Can the puzzle still be finished from `stacks`? true / false, or null when the search ran out
+ * of budget (dead positions have tiny reachable sets, so a proof is quick in practice).
+ */
+export function solvable(p, stacks, maxNodes = 60000) {
+  const res = solve(p, stacks, { weight: 3, maxNodes });
+  if (res.solved) return true;
+  return res.gaveUp ? null : false;
+}
+
+/**
+ * How often a careful player gets stuck: playouts of a sensible player (completes stacks first,
+ * then stacks onto a match, an empty spot last; never undoes their last move) who, like the
+ * game's stuck bar, learns at once when a move made the board unwinnable, takes it back and
+ * tries something else. Returns the average number of dead ends per clear (+3 for a playout
+ * that wanders off without finishing). 0 = nothing to get wrong.
+ */
+export function stuckScore(p, { playouts = 24, seed = 1, opt = 20 } = {}) {
+  const r = rng(seed);
+  const memo = new Map();
+  const alive = (s) => {
+    const key = stateKey(p, s);
+    if (!memo.has(key)) memo.set(key, solvable(p, s, 20000) !== false);
+    return memo.get(key);
+  };
+  let score = 0;
+  for (let k = 0; k < playouts; k++) {
+    const s = cloneStacks(p.stacks);
+    const bad = new Set(); // "state>move" pairs found to dead-end
+    let last = null, steps = 0, ok = false;
+    while (steps < opt * 4) {
+      if (isSolved(p, s)) {
+        ok = true;
+        break;
+      }
+      const here = stateKey(p, s);
+      const moves = legalMoves(p, s, true).filter(([i, j]) => !(last && i === last[1] && j === last[0]) && !bad.has(`${here}>${i},${j}`));
+      if (!moves.length) break;
+      const w = moves.map(([i, j]) => {
+        const t = s[i][s[i].length - 1];
+        const after = s[j].length + Math.min(s[i].length, p.specs[j].cap - s[j].length);
+        if (s[j].length && after >= p.K && s[j].every((x) => x === t)) return 8;
+        return s[j].length ? 4 : 1;
+      });
+      let x = r() * w.reduce((a, b) => a + b, 0), pick = 0;
+      while (x >= w[pick]) x -= w[pick++];
+      const [i, j] = moves[pick];
+      const before = cloneStacks(s);
+      applyMove(p, s, i, j);
+      steps++;
+      if (!alive(s)) {
+        score++;
+        bad.add(`${here}>${i},${j}`);
+        for (let q = 0; q < s.length; q++) s[q] = before[q];
+        continue;
+      }
+      last = [i, j];
+    }
+    if (!ok) score += 3;
+  }
+  return score / playouts;
+}
+
+/**
  * Deal, solve and measure one candidate. Returns null if unsolvable (or too easy: opt < minOpt).
  * exact: offline, prove optimality with a big budget; else quickSolve (runtime).
  */
-export function candidate(params, seed, { exact = true, minOpt = 1, slack = 0.5 } = {}) {
+export function candidate(params, seed, { exact = true, minOpt = 1, maxOpt = Infinity, slack = 0.5, playouts = 0 } = {}) {
   const p = deal(params, seed);
   if (!p) return null;
   const res = exact ? solve(p, p.stacks, { maxNodes: 2e6 }) : quickSolve(p);
-  if (!res.solved || res.moves.length < minOpt) return null;
+  if (!res.solved || res.moves.length < minOpt || res.moves.length > maxOpt) return null;
   const opt = res.moves.length;
   const lim = limitsFor(opt, { slack, hidden: !!p.hidden });
-  const trap = trapRate(p, lim.limit, 60, seed);
-  return { ...p, seed, opt, optimal: res.optimal, ...lim, trap, solution: res.moves };
+  const stuck = playouts ? stuckScore(p, { playouts, seed, opt }) : trapRate(p, lim.limit, 60, seed);
+  return { ...p, seed, opt, optimal: res.optimal, ...lim, stuck, solution: res.moves };
 }
 
 /**
  * Pick a level for a difficulty percentile `pct` (0 = easiest of the candidates, 1 = hardest).
- * Hardness = trap rate first, then the optimal move count.
+ * Used at runtime (daily, bonus levels): hardness = trap rate first, then the move count.
  */
 export function pickLevel(params, { baseSeed, tries = 40, pct = 0.5, exact = true, minOpt = 1, slack = 0.5 }) {
   const found = [];
@@ -156,8 +224,25 @@ export function pickLevel(params, { baseSeed, tries = 40, pct = 0.5, exact = tru
     if (c) found.push(c);
   }
   if (!found.length) return null;
-  found.sort((a, b) => a.trap - b.trap || a.opt - b.opt || a.seed - b.seed);
+  found.sort((a, b) => a.stuck - b.stuck || a.opt - b.opt || a.seed - b.seed);
   return found[Math.min(found.length - 1, Math.round(pct * (found.length - 1)))];
+}
+
+/**
+ * Offline: the candidate whose stuck score is nearest `target`, with the fewest moves in
+ * [lo, hi]. A quick score over many deals, then the best few are measured again more closely.
+ */
+export function pickByTarget(params, { baseSeed, target, opt: [lo, hi], tries = 120, slack = 0.5 }) {
+  const found = [];
+  for (let k = 0; k < tries; k++) {
+    const c = candidate(params, (baseSeed + k * 7919) >>> 0, { exact: true, minOpt: lo, maxOpt: hi, slack, playouts: 16 });
+    if (c) found.push(c);
+  }
+  if (!found.length) return null;
+  found.sort((a, b) => Math.abs(a.stuck - target) - Math.abs(b.stuck - target));
+  const close = found.slice(0, 10).map((c) => ({ ...c, stuck: stuckScore(c, { playouts: 80, seed: c.seed + 1, opt: c.opt }) }));
+  close.sort((a, b) => Math.abs(a.stuck - target) - Math.abs(b.stuck - target) || a.seed - b.seed);
+  return { ...close[0], candidates: found.length };
 }
 
 export { randInt };

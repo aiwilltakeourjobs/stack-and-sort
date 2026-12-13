@@ -9,8 +9,9 @@
 //   belt   a conveyor: items only come off it (its last array element is the front)
 // A move takes the top run (all equal items on top) of one spot and puts as many as fit on
 // another spot whose top item is the same type, or which is empty. A stack of K equal items
-// on a shelf/tag/lock spot is complete: it gets a ribbon and never moves again.
-// The puzzle is solved when every item is in a complete stack.
+// on a shelf/tag/lock spot is complete: it gets a ribbon and never moves again. A labelled kind
+// only completes on its own label (a full run of it elsewhere stays movable), so every label
+// is a goal: the puzzle is solved when every item is in a complete stack.
 
 export const KINDS = ['shelf', 'tag', 'lock', 'cubby', 'belt'];
 
@@ -36,10 +37,15 @@ export function runs(items) {
   return r;
 }
 
-export function isCompleteStack(spec, items, K) {
+/** Kinds that have a labelled shelf in puzzle p (cached on p). */
+export const taggedKinds = (p) => p._tagged || (p._tagged = new Set(p.specs.filter((s) => s.kind === 'tag').map((s) => s.tag)));
+
+/** A finished stack: K equal items on a full-size spot. p: the puzzle (labelled kinds finish only on their label). */
+export function isCompleteStack(spec, items, K, p = null) {
   if (spec.kind === 'cubby' || spec.kind === 'belt') return false;
   if (items.length !== K || spec.cap !== K) return false;
   for (let i = 1; i < K; i++) if (items[i] !== items[0]) return false;
+  if (p && spec.kind !== 'tag' && taggedKinds(p).has(items[0])) return false; // its ribbon waits for its label
   return true;
 }
 
@@ -47,7 +53,7 @@ export function isCompleteStack(spec, items, K) {
 export function completedTypes(p, stacks) {
   const done = new Set();
   stacks.forEach((items, i) => {
-    if (isCompleteStack(p.specs[i], items, p.K)) done.add(items[0]);
+    if (isCompleteStack(p.specs[i], items, p.K, p)) done.add(items[0]);
   });
   return done;
 }
@@ -58,7 +64,7 @@ export const isOpen = (spec, done) => spec.kind !== 'lock' || done.has(spec.key)
 export function canTake(p, stacks, i, done = completedTypes(p, stacks)) {
   const spec = p.specs[i];
   const items = stacks[i];
-  return items.length > 0 && isOpen(spec, done) && !isCompleteStack(spec, items, p.K);
+  return items.length > 0 && isOpen(spec, done) && !isCompleteStack(spec, items, p.K, p);
 }
 
 /** Can an item of type t go on spot j (ignoring how many fit)? */
@@ -110,7 +116,7 @@ export function sameGroup(a, b) {
 
 export function isSolved(p, stacks) {
   for (let i = 0; i < stacks.length; i++) {
-    if (stacks[i].length && !isCompleteStack(p.specs[i], stacks[i], p.K)) return false;
+    if (stacks[i].length && !isCompleteStack(p.specs[i], stacks[i], p.K, p)) return false;
   }
   return true;
 }
