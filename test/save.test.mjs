@@ -32,6 +32,12 @@ test('a run keeps the "+5 moves bought" flag and the opened wraps; bad values ar
   assert.equal(bad.hid, null);
 });
 
+test('a run keeps its undone-move count (it counts for stars); old saves start at 0', () => {
+  assert.equal(sanitize({ run: { id: 'L30', moves: [[0, 1]], undone: 3 } }).run.undone, 3);
+  assert.equal(sanitize({ run: { id: 'L30', moves: [[0, 1]] } }).run.undone, 0);
+  assert.equal(sanitize({ run: { id: 'L30', moves: [], undone: -2 } }).run.undone, 0);
+});
+
 test('stars keep the best result and open the next level', () => {
   const s = fresh();
   setStars(s, 1, 2);

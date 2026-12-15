@@ -284,13 +284,15 @@ test('a smooth curve: no walls, no giveaways, short early chapters', () => {
   }
 });
 
-test('3 stars is within 0-1 of the fewest from chapter 2 (wraps: +1, or +2 when all wrapped); 2 stars is generous', () => {
+test('3 stars is within 0-1 of the fewest from chapter 2 (wraps: +1, or +2 when all wrapped); 2 stars ~40% of the way to the limit', () => {
   for (const lv of LEVELS) {
     const allow = lv.par3 - lv.opt;
     if (lv.hidden) assert.ok(allow >= 1 && allow <= 2, `level ${lv.n}: +${allow}`);
     else if (lv.n <= 6) assert.ok(allow <= 1, `level ${lv.n}`);
     else assert.equal(allow, 0, `level ${lv.n}`);
     assert.ok(lv.par2 - lv.par3 >= Math.min(2, lv.limit - lv.par3 - 1), `level ${lv.n} 2-star band`);
+    assert.equal(lv.par2, Math.min(lv.limit - 1, lv.par3 + Math.max(1, Math.ceil((lv.limit - lv.par3) * 0.4))), `level ${lv.n} 2-star target`);
+    assert.ok(lv.limit - lv.opt >= 3, `level ${lv.n}: the move limit stays generous`);
   }
 });
 
