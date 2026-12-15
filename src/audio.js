@@ -2,14 +2,20 @@
 //
 // Mute = the CrazyGames muteAudio setting OR an ad playing (both from cg) OR the player's own
 // sound toggle. Music has its own toggle under that.
-// The files are fetched during loading as raw bytes. The AudioContext is created only on the
-// first gesture while sound is on, so a muted player (or a muted QA run) never gets one at
-// all. iOS can suspend the context later, so every gesture resumes it.
+// The sound effects are fetched during loading as raw bytes. The AudioContext is created only on
+// the first gesture while sound is on, so a muted player (or a muted QA run) never gets one at
+// all. iOS can suspend the context later, so every gesture resumes it. The music (2+ MB) is
+// fetched only then, in the background, so it never slows the load or costs a muted player.
 import cg from '@cg';
 import { getSave, persist } from './save.js';
 
 const SFX = ['place1', 'place2', 'place3', 'slide', 'click', 'error', 'star', 'aim', 'win', 'lose', 'twist', 'bosswin', 'tie'];
-const MUSIC_VOL = 0.3;
+const MUSIC_VOL = 0.4; // the track is ~5 LU quieter than the old one: this keeps it ~3.5 LU under it, below the sound effects
+// "Calm Track" (pmiller, CC0), its ending crossfaded into its opening (tools/music/make-loop.mjs). The
+// file carries MUSIC_PAD s of wrap-around audio at each end, so looping between these fixed points
+// is seamless whatever priming delay the decoder adds (Opus pre-skip, AAC encoder delay).
+const MUSIC_PAD = 0.5;
+const MUSIC_LOOP = 10859060 / 44100; // 246.24 s
 
 let ctx = null;
 let master = null;
@@ -17,8 +23,8 @@ let musicGain = null;
 let musicSrc = null;
 const raw = {};
 const buffers = {};
-let musicRaw = null;
 let musicBuf = null;
+let musicFetch = null;
 const listeners = new Set();
 
 export const isSiteMuted = () => !!cg.settings.muteAudio;
@@ -29,7 +35,7 @@ export async function loadAudio(onProgress) {
   const probe = document.createElement('audio');
   const ext = probe.canPlayType('audio/ogg; codecs="vorbis"') ? 'ogg' : 'm4a';
   let done = 0;
-  const total = SFX.length + 1;
+  const total = SFX.length;
   const get = async (url) => {
     try {
       const r = await fetch(url);
@@ -40,10 +46,19 @@ export async function loadAudio(onProgress) {
       onProgress?.(++done / total);
     }
   };
-  await Promise.all([
-    ...SFX.map(async (k) => (raw[k] = await get(`assets/audio/${k}.${ext}`))),
-    (async () => (musicRaw = await get('assets/music/calm-loop.mp3')))(),
-  ]);
+  await Promise.all(SFX.map(async (k) => (raw[k] = await get(`assets/audio/${k}.${ext}`))));
+}
+
+/** Fetch and decode the music once, in the background (called when the AudioContext starts). */
+function loadMusic() {
+  if (musicFetch) return;
+  const probe = document.createElement('audio');
+  const ext = probe.canPlayType('audio/ogg; codecs="opus"') ? 'ogg' : 'm4a';
+  musicFetch = fetch(`assets/music/calm-track.${ext}`)
+    .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status))))
+    .then((bytes) => ctx.decodeAudioData(bytes))
+    .then((b) => ((musicBuf = b), syncMusic()))
+    .catch(() => {}); // no music is fine: the game plays on
 }
 
 function unlock() {
@@ -60,7 +75,7 @@ function unlock() {
     for (const [k, bytes] of Object.entries(raw)) {
       if (bytes) ctx.decodeAudioData(bytes.slice(0)).then((b) => (buffers[k] = b), () => {});
     }
-    if (musicRaw) ctx.decodeAudioData(musicRaw.slice(0)).then((b) => ((musicBuf = b), syncMusic()), () => {});
+    loadMusic();
     cg.suspendAudioWhenHidden(() => ctx);
     apply();
   }
@@ -101,8 +116,10 @@ export function syncMusic() {
     musicSrc = ctx.createBufferSource();
     musicSrc.buffer = musicBuf;
     musicSrc.loop = true;
+    musicSrc.loopStart = MUSIC_PAD;
+    musicSrc.loopEnd = Math.min(musicBuf.duration, MUSIC_PAD + MUSIC_LOOP);
     musicSrc.connect(musicGain);
-    musicSrc.start();
+    musicSrc.start(0, MUSIC_PAD);
   } else if (!on && musicSrc) {
     musicSrc.stop();
     musicSrc.disconnect();

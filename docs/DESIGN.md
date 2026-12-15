@@ -190,10 +190,10 @@ Everything is CC0 or OFL. Only the files we use ship, and each is logged in `CRE
 - **3D: pieces, emblems, shelf unit, ribbons, padlocks, belt, cubbies, wraps, room:** all built in code from Three.js geometry (rounded boxes, extruded emblem shapes, boxes). No models or textures. Nothing is third-party.
 - **UI:** HTML/CSS, with line icons, stars and the tutorial hand drawn as inline SVG for this game. No sprite panels.
 - **Sound:** Kenney **Casino Audio** (chip-lay: the stacking clack), **Interface Sounds** (select, error, confirmation), **Music Jingles** (win). CC0.
-- **Music:** "Calm Loop" by wipics (OpenGameArt, CC0), at a low volume, with its own toggle.
+- **Music:** "Calm Track" by pmiller (OpenGameArt, CC0), picked by the owner in round 4 to replace "Calm Loop" (its melody grated over long sessions). A slowly evolving 4-minute ambient piece, its ending crossfaded into its opening and looped between fixed points inside a padded file, so the seam is clean on every decoder. Quiet (about 3.5 LU under the old track, below the sound effects), with its own toggle. Fetched only once sound is on, in the background.
 - **Font:** Space Grotesk (Google Fonts, SIL OFL 1.1), bundled locally with the licence shipped. Downloaded once, with the user's approval.
 
-The sounds come from Kenney packs already downloaded (with approval) for our earlier games, and the music already ships in `ttt-till-ai-loses`. The only new download was the font (approved). No CraftPix assets are used.
+The sounds come from Kenney packs already downloaded (with approval) for our earlier games. The new downloads were the font and, in round 4, the music (both approved). No CraftPix assets are used.
 
 ## 10. Open questions (defaults in bold, already applied)
 
