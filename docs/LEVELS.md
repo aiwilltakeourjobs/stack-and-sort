@@ -6,62 +6,62 @@ Fewest = proven optimal by A*. Stars: 3★ / 2★ / 1★ (= move limit). Stuck =
 | # | Chapter | Kinds | Spots | Wraps | Fewest | 3★ / 2★ / limit | Stuck |
 |---|---|---|---|---|---|---|---|
 | 1 | Tidy Up | 2 | s3 s3 s3 |  | 3 | 4 / 5 / 6 | 0.0  |
-| 2 | Tidy Up | 3 | s3 s3 s3 s3 |  | 6 | 7 / 10 / 11 | 0.2 (target 0.2) |
+| 2 | Tidy Up | 3 | s3 s3 s3 s3 |  | 6 | 7 / 9 / 11 | 0.2 (target 0.2) |
 | 3 | Tidy Up | 4 | s3 s3 s3 s3 s3 s3 |  | 7 | 8 / 10 / 11 | 0.2 (target 0.4) |
 | 4 | Tidy Up | 4 | s4 s4 s4 s4 s4 s4 |  | 11 | 12 / 13 / 14 | 0.3 (target 0.6) |
 | 5 | Tidy Up | 5 | s4 s4 s4 s4 s4 s4 s4 |  | 13 | 14 / 15 / 16 | 0.8 (target 0.9) |
 | 6 | Tidy Up | 5 | s4 s4 s4 s4 s4 s4 s4 |  | 14 | 15 / 16 / 17 | 0.9 (target 1.2) |
-| 7 | Labels | 4 | s4 s4 s4 t4 s4 s4 |  | 12 | 12 / 15 / 17 | 0.5 (target 0.5) |
-| 8 | Labels | 5 | s4 s4 s4 s4 s4 t4 s4 |  | 13 | 13 / 16 / 18 | 0.7 (target 0.7) |
-| 9 | Labels | 5 | s4 s4 s4 s4 t4 s4 s4 |  | 14 | 14 / 17 / 19 | 0.8 (target 0.9) |
-| 10 | Labels | 5 | s4 s4 s4 s4 t4 t4 s4 |  | 15 | 15 / 18 / 20 | 1.1 (target 1.1) |
-| 11 | Labels | 5 | s4 s4 s4 t4 t4 s4 s4 |  | 15 | 15 / 18 / 20 | 1.0 (target 1) |
-| 12 | Labels | 6 | s4 s4 s4 s4 s4 t4 s4 s4 |  | 16 | 16 / 19 / 20 | 1.4 (target 1.4) |
-| 13 | Labels | 6 | s4 s4 s4 s4 s4 t4 t4 s4 |  | 16 | 16 / 19 / 20 | 1.6 (target 1.7) |
-| 14 | Labels | 6 | s4 s4 s4 s4 t4 t4 s4 s4 |  | 18 | 18 / 21 / 22 | 2.1 (target 2) |
-| 15 | Mystery Wraps | 4 | s4 s4 s4 s4 s4 s4 | yes | 12 | 13 / 17 / 19 | 0.2 (target 0.6) |
-| 16 | Mystery Wraps | 5 | s4 s4 s4 s4 s4 s4 s4 | yes | 14 | 15 / 20 / 22 | 1.0 (target 0.9) |
-| 17 | Mystery Wraps | 5 | s4 s4 s4 s4 s4 s4 s4 | yes | 15 | 17 / 21 / 23 | 0.9 (target 1.1) |
-| 18 | Mystery Wraps | 5 | s4 s4 s4 s4 t4 s4 s4 | yes | 17 | 18 / 23 / 25 | 1.3 (target 1.3) |
-| 19 | Mystery Wraps | 6 | s4 s4 s4 s4 s4 s4 s4 s4 | yes | 18 | 19 / 24 / 26 | 1.4 (target 1.4) |
-| 20 | Mystery Wraps | 6 | s4 s4 s4 s4 s4 s4 s4 s4 | yes | 18 | 20 / 24 / 26 | 1.5 (target 1.6) |
-| 21 | Mystery Wraps | 6 | s4 s4 s4 s4 s4 t4 s4 s4 | yes | 19 | 20 / 24 / 26 | 1.8 (target 1.8) |
-| 22 | Mystery Wraps | 6 | s4 s4 s4 s4 s4 s4 s4 s4 | yes | 18 | 20 / 23 / 24 | 2.2 (target 2) |
-| 23 | Padlocks | 5 | s4 s4 s4 s4 s4 s4 l4 (locks needed) |  | 14 | 14 / 18 / 20 | 0.9 (target 0.8) |
-| 24 | Padlocks | 5 | s4 s4 s4 s4 s4 s4 l4 (locks needed) |  | 14 | 14 / 18 / 20 | 1.2 (target 1.1) |
-| 25 | Padlocks | 5 | s4 s4 s4 s4 s4 s4 l4 l4 (a lock needed) |  | 13 | 13 / 16 / 18 | 1.3 (target 1.3) |
-| 26 | Padlocks | 5 | s4 s4 s4 s4 s4 s4 l4 (locks needed) | yes | 14 | 15 / 19 / 21 | 1.4 (target 1.4) |
-| 27 | Padlocks | 6 | s4 s4 s4 s4 s4 t4 s4 l4 (locks needed) |  | 14 | 14 / 17 / 18 | 1.7 (target 1.6) |
-| 28 | Padlocks | 6 | s4 s4 s4 s4 s4 s4 s4 l4 l4 (a lock needed) |  | 14 | 14 / 17 / 18 | 1.9 (target 1.8) |
-| 29 | Padlocks | 6 | s4 s4 s4 s4 s4 s4 s4 l4 l4 (a lock needed) | yes | 17 | 18 / 22 / 24 | 1.8 (target 1.9) |
-| 30 | Padlocks | 6 | s4 s4 s4 s4 s4 s4 s4 l4 l4 (a lock needed) |  | 19 | 19 / 22 / 23 | 2.1 (target 2.2) |
-| 31 | Conveyor | 4 | s4 s4 s4 s4 s4 b4 |  | 12 | 12 / 15 / 17 | 0.8 (target 0.8) |
-| 32 | Conveyor | 5 | s4 s4 s4 s4 s4 s4 b4 |  | 15 | 15 / 19 / 21 | 1.1 (target 1.1) |
-| 33 | Conveyor | 5 | s4 s4 s4 s4 s4 s4 b6 |  | 14 | 14 / 17 / 19 | 1.3 (target 1.3) |
-| 34 | Conveyor | 6 | s4 s4 s4 s4 s4 s4 s4 b5 |  | 17 | 17 / 21 / 23 | 1.4 (target 1.5) |
-| 35 | Conveyor | 5 | s4 s4 s4 t4 s4 s4 b5 |  | 14 | 14 / 17 / 18 | 1.5 (target 1.5) |
-| 36 | Conveyor | 6 | s4 s4 s4 s4 s4 s4 l4 b6 (locks needed) |  | 17 | 17 / 20 / 22 | 1.7 (target 1.8) |
-| 37 | Conveyor | 6 | s4 s4 s4 s4 s4 s4 s4 b7 | yes | 18 | 19 / 23 / 25 | 1.8 (target 1.8) |
-| 38 | Conveyor | 7 | s4 s4 s4 s4 s4 s4 s4 l4 b8 (locks needed) |  | 19 | 19 / 22 / 23 | 2.3 (target 2.3) |
-| 39 | Cubbies | 5 | s4 s4 s4 s4 s4 s4 c1 |  | 14 | 14 / 18 / 20 | 1.0 (target 0.9) |
-| 40 | Cubbies | 5 | s4 s4 s4 s4 s4 s4 c1 c1 |  | 13 | 13 / 16 / 18 | 1.1 (target 1.1) |
-| 41 | Cubbies | 6 | s4 s4 s4 s4 s4 s4 s4 c2 |  | 17 | 17 / 21 / 23 | 1.3 (target 1.3) |
-| 42 | Cubbies | 6 | s4 s4 s4 s4 s4 t4 s4 s4 c1 |  | 18 | 18 / 22 / 24 | 1.3 (target 1.5) |
-| 43 | Cubbies | 6 | s4 s4 s4 s4 s4 s4 s4 l4 c1 (LOCK NOT NEEDED) |  | 17 | 17 / 20 / 22 | 1.7 (target 1.7) |
-| 44 | Cubbies | 6 | s4 s4 s4 s4 s4 s4 s4 c1 b5 |  | 18 | 18 / 21 / 23 | 1.8 (target 1.8) |
-| 45 | Cubbies | 7 | s4 s4 s4 s4 s4 s4 s4 s4 c1 c2 | yes | 19 | 20 / 24 / 26 | 2.1 (target 1.9) |
-| 46 | Cubbies | 6 | s4 s4 s4 s4 s4 t4 s4 l4 c1 (LOCK NOT NEEDED) |  | 18 | 18 / 21 / 22 | 2.3 (target 2.3) |
-| 47 | Workshop | 6 | s4 s4 s4 s4 s4 t4 s4 s4 | yes | 19 | 20 / 26 / 30 | 1.4 (target 1.5) |
-| 48 | Workshop | 6 | s4 s4 s4 s4 s4 s4 s4 l4 c1 (LOCK NOT NEEDED) |  | 19 | 19 / 24 / 27 | 1.6 (target 1.7) |
-| 49 | Workshop | 6 | s4 s4 s4 s4 t4 s4 s4 b6 |  | 19 | 19 / 24 / 26 | 1.8 (target 1.9) |
-| 50 | Workshop | 7 | s4 s4 s4 s4 s4 s4 s4 s4 l4 (locks needed) | yes | 17 | 19 / 24 / 26 | 1.8 (target 1.9) |
-| 51 | Workshop | 6 | s4 s4 s4 s4 s4 s4 s4 c1 c1 | yes | 19 | 20 / 26 / 29 | 1.4 (target 1.6) |
-| 52 | Workshop | 7 | s4 s4 s4 s4 s4 s4 s4 s4 c1 b7 |  | 22 | 22 / 27 / 29 | 2.3 (target 2.1) |
-| 53 | Workshop | 7 | s4 s4 s4 s4 s4 s4 t4 s4 l4 (locks needed) |  | 23 | 23 / 28 / 30 | 2.2 (target 2.3) |
-| 54 | Workshop | 7 | s4 s4 s4 s4 s4 s4 t4 s4 s4 | yes | 22 | 24 / 29 / 32 | 2.0 (target 2) |
-| 55 | Workshop | 7 | s4 s4 s4 s4 s4 s4 s4 l4 b6 (locks needed) | yes | 19 | 20 / 25 / 27 | 2.5 (target 2.4) |
-| 56 | Workshop | 7 | s4 s4 s4 s4 s4 s4 t4 s4 l4 c2 (LOCK NOT NEEDED) |  | 19 | 19 / 22 / 24 | 2.5 (target 2.5) |
-| 57 | Workshop | 8 | s4 s4 s4 s4 s4 s4 s4 s4 s4 s4 | yes | 24 | 26 / 31 / 34 | 2.3 (target 2.3) |
-| 58 | Workshop | 7 | s4 s4 s4 s4 s4 s4 s4 l4 b6 (locks needed) |  | 22 | 22 / 25 / 27 | 2.6 (target 2.6) |
-| 59 | Workshop | 7 | s4 s4 s4 s4 s4 s4 t4 s4 l4 (locks needed) | yes | 24 | 25 / 30 / 33 | 2.6 (target 2.7) |
-| 60 | Workshop | 8 | s4 s4 s4 s4 s4 s4 s4 t4 s4 l4 l4 c1 (LOCK NOT NEEDED) | yes | 26 | 28 / 33 / 35 | 2.9 (target 2.9) |
+| 7 | Labels | 4 | s4 s4 s4 t4 s4 s4 |  | 12 | 12 / 14 / 17 | 0.5 (target 0.5) |
+| 8 | Labels | 5 | s4 s4 s4 s4 s4 t4 s4 |  | 13 | 13 / 15 / 18 | 0.7 (target 0.7) |
+| 9 | Labels | 5 | s4 s4 s4 s4 t4 s4 s4 |  | 14 | 14 / 16 / 19 | 0.8 (target 0.9) |
+| 10 | Labels | 5 | s4 s4 s4 s4 t4 t4 s4 |  | 15 | 15 / 17 / 20 | 1.1 (target 1.1) |
+| 11 | Labels | 5 | s4 s4 s4 t4 t4 s4 s4 |  | 15 | 15 / 17 / 20 | 1.0 (target 1) |
+| 12 | Labels | 6 | s4 s4 s4 s4 s4 t4 s4 s4 |  | 16 | 16 / 18 / 20 | 1.4 (target 1.4) |
+| 13 | Labels | 6 | s4 s4 s4 s4 s4 t4 t4 s4 |  | 16 | 16 / 18 / 20 | 1.6 (target 1.7) |
+| 14 | Labels | 6 | s4 s4 s4 s4 t4 t4 s4 s4 |  | 18 | 18 / 20 / 22 | 2.1 (target 2) |
+| 15 | Mystery Wraps | 4 | s4 s4 s4 s4 s4 s4 | yes | 12 | 13 / 16 / 19 | 0.2 (target 0.6) |
+| 16 | Mystery Wraps | 5 | s4 s4 s4 s4 s4 s4 s4 | yes | 14 | 15 / 18 / 22 | 1.0 (target 0.9) |
+| 17 | Mystery Wraps | 5 | s4 s4 s4 s4 s4 s4 s4 | yes | 15 | 17 / 20 / 23 | 0.9 (target 1.1) |
+| 18 | Mystery Wraps | 5 | s4 s4 s4 s4 t4 s4 s4 | yes | 17 | 18 / 21 / 25 | 1.3 (target 1.3) |
+| 19 | Mystery Wraps | 6 | s4 s4 s4 s4 s4 s4 s4 s4 | yes | 18 | 19 / 22 / 26 | 1.4 (target 1.4) |
+| 20 | Mystery Wraps | 6 | s4 s4 s4 s4 s4 s4 s4 s4 | yes | 18 | 20 / 23 / 26 | 1.5 (target 1.6) |
+| 21 | Mystery Wraps | 6 | s4 s4 s4 s4 s4 t4 s4 s4 | yes | 19 | 20 / 23 / 26 | 1.8 (target 1.8) |
+| 22 | Mystery Wraps | 6 | s4 s4 s4 s4 s4 s4 s4 s4 | yes | 18 | 20 / 22 / 24 | 2.2 (target 2) |
+| 23 | Padlocks | 5 | s4 s4 s4 s4 s4 s4 l4 (locks needed) |  | 14 | 14 / 17 / 20 | 0.9 (target 0.8) |
+| 24 | Padlocks | 5 | s4 s4 s4 s4 s4 s4 l4 (locks needed) |  | 14 | 14 / 17 / 20 | 1.2 (target 1.1) |
+| 25 | Padlocks | 5 | s4 s4 s4 s4 s4 s4 l4 l4 (a lock needed) |  | 13 | 13 / 15 / 18 | 1.3 (target 1.3) |
+| 26 | Padlocks | 5 | s4 s4 s4 s4 s4 s4 l4 (locks needed) | yes | 14 | 15 / 18 / 21 | 1.4 (target 1.4) |
+| 27 | Padlocks | 6 | s4 s4 s4 s4 s4 t4 s4 l4 (locks needed) |  | 14 | 14 / 16 / 18 | 1.7 (target 1.6) |
+| 28 | Padlocks | 6 | s4 s4 s4 s4 s4 s4 s4 l4 l4 (a lock needed) |  | 14 | 14 / 16 / 18 | 1.9 (target 1.8) |
+| 29 | Padlocks | 6 | s4 s4 s4 s4 s4 s4 s4 l4 l4 (a lock needed) | yes | 17 | 18 / 21 / 24 | 1.8 (target 1.9) |
+| 30 | Padlocks | 6 | s4 s4 s4 s4 s4 s4 s4 l4 l4 (a lock needed) |  | 19 | 19 / 21 / 23 | 2.1 (target 2.2) |
+| 31 | Conveyor | 4 | s4 s4 s4 s4 s4 b4 |  | 12 | 12 / 14 / 17 | 0.8 (target 0.8) |
+| 32 | Conveyor | 5 | s4 s4 s4 s4 s4 s4 b4 |  | 15 | 15 / 18 / 21 | 1.1 (target 1.1) |
+| 33 | Conveyor | 5 | s4 s4 s4 s4 s4 s4 b6 |  | 14 | 14 / 16 / 19 | 1.3 (target 1.3) |
+| 34 | Conveyor | 6 | s4 s4 s4 s4 s4 s4 s4 b5 |  | 17 | 17 / 20 / 23 | 1.4 (target 1.5) |
+| 35 | Conveyor | 5 | s4 s4 s4 t4 s4 s4 b5 |  | 14 | 14 / 16 / 18 | 1.5 (target 1.5) |
+| 36 | Conveyor | 6 | s4 s4 s4 s4 s4 s4 l4 b6 (locks needed) |  | 17 | 17 / 19 / 22 | 1.7 (target 1.8) |
+| 37 | Conveyor | 6 | s4 s4 s4 s4 s4 s4 s4 b7 | yes | 18 | 19 / 22 / 25 | 1.8 (target 1.8) |
+| 38 | Conveyor | 7 | s4 s4 s4 s4 s4 s4 s4 l4 b8 (locks needed) |  | 19 | 19 / 21 / 23 | 2.3 (target 2.3) |
+| 39 | Cubbies | 5 | s4 s4 s4 s4 s4 s4 c1 |  | 14 | 14 / 17 / 20 | 1.0 (target 0.9) |
+| 40 | Cubbies | 5 | s4 s4 s4 s4 s4 s4 c1 c1 |  | 13 | 13 / 15 / 18 | 1.1 (target 1.1) |
+| 41 | Cubbies | 6 | s4 s4 s4 s4 s4 s4 s4 c2 |  | 17 | 17 / 20 / 23 | 1.3 (target 1.3) |
+| 42 | Cubbies | 6 | s4 s4 s4 s4 s4 t4 s4 s4 c1 |  | 18 | 18 / 21 / 24 | 1.3 (target 1.5) |
+| 43 | Cubbies | 6 | s4 s4 s4 s4 s4 s4 s4 l4 c1 (LOCK NOT NEEDED) |  | 17 | 17 / 19 / 22 | 1.7 (target 1.7) |
+| 44 | Cubbies | 6 | s4 s4 s4 s4 s4 s4 s4 c1 b5 |  | 18 | 18 / 20 / 23 | 1.8 (target 1.8) |
+| 45 | Cubbies | 7 | s4 s4 s4 s4 s4 s4 s4 s4 c1 c2 | yes | 19 | 20 / 23 / 26 | 2.1 (target 1.9) |
+| 46 | Cubbies | 6 | s4 s4 s4 s4 s4 t4 s4 l4 c1 (LOCK NOT NEEDED) |  | 18 | 18 / 20 / 22 | 2.3 (target 2.3) |
+| 47 | Workshop | 6 | s4 s4 s4 s4 s4 t4 s4 s4 | yes | 19 | 20 / 24 / 30 | 1.4 (target 1.5) |
+| 48 | Workshop | 6 | s4 s4 s4 s4 s4 s4 s4 l4 c1 (LOCK NOT NEEDED) |  | 19 | 19 / 23 / 27 | 1.6 (target 1.7) |
+| 49 | Workshop | 6 | s4 s4 s4 s4 t4 s4 s4 b6 |  | 19 | 19 / 22 / 26 | 1.8 (target 1.9) |
+| 50 | Workshop | 7 | s4 s4 s4 s4 s4 s4 s4 s4 l4 (locks needed) | yes | 17 | 19 / 22 / 26 | 1.8 (target 1.9) |
+| 51 | Workshop | 6 | s4 s4 s4 s4 s4 s4 s4 c1 c1 | yes | 19 | 20 / 24 / 29 | 1.4 (target 1.6) |
+| 52 | Workshop | 7 | s4 s4 s4 s4 s4 s4 s4 s4 c1 b7 |  | 22 | 22 / 25 / 29 | 2.3 (target 2.1) |
+| 53 | Workshop | 7 | s4 s4 s4 s4 s4 s4 t4 s4 l4 (locks needed) |  | 23 | 23 / 26 / 30 | 2.2 (target 2.3) |
+| 54 | Workshop | 7 | s4 s4 s4 s4 s4 s4 t4 s4 s4 | yes | 22 | 24 / 28 / 32 | 2.0 (target 2) |
+| 55 | Workshop | 7 | s4 s4 s4 s4 s4 s4 s4 l4 b6 (locks needed) | yes | 19 | 20 / 23 / 27 | 2.5 (target 2.4) |
+| 56 | Workshop | 7 | s4 s4 s4 s4 s4 s4 t4 s4 l4 c2 (LOCK NOT NEEDED) |  | 19 | 19 / 21 / 24 | 2.5 (target 2.5) |
+| 57 | Workshop | 8 | s4 s4 s4 s4 s4 s4 s4 s4 s4 s4 | yes | 24 | 26 / 30 / 34 | 2.3 (target 2.3) |
+| 58 | Workshop | 7 | s4 s4 s4 s4 s4 s4 s4 l4 b6 (locks needed) |  | 22 | 22 / 24 / 27 | 2.6 (target 2.6) |
+| 59 | Workshop | 7 | s4 s4 s4 s4 s4 s4 t4 s4 l4 (locks needed) | yes | 24 | 25 / 29 / 33 | 2.6 (target 2.7) |
+| 60 | Workshop | 8 | s4 s4 s4 s4 s4 s4 s4 t4 s4 l4 l4 c1 (LOCK NOT NEEDED) | yes | 26 | 28 / 31 / 35 | 2.9 (target 2.9) |

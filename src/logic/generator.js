@@ -86,14 +86,16 @@ export function hideItems(p, mode) {
  * 3 stars: the fewest possible (+1 in the first chapter, while you learn). With wraps you can't
  * see everything, so a fair blind solve gets a move or two: +1 when some pieces are wrapped,
  * +2 when everything below the top is. Stars mean something: wasted moves cost the third.
- * 2 stars: generous, most of the way from there to the limit.
+ * 2 stars: about 40% of the way from there to the limit. The limit (1 star) stays generous.
+ * The game counts every move played for stars, undone ones too (an undo gives back the move
+ * for the limit, not for the stars), so 3 stars means a clean, near-fewest solve.
  */
 export function limitsFor(opt, { slack = 0.5, hidden = false, lenient = false } = {}) {
   const s = slack + (hidden ? 0.15 : 0); // a little more room when you can't see everything
   const limit = opt + Math.max(3, Math.ceil(opt * s));
   const allow = hidden === 'all' ? 2 : hidden ? 1 : lenient ? 1 : 0;
   const par3 = Math.min(limit - 2, opt + allow);
-  const par2 = Math.min(limit - 1, par3 + Math.max(1, Math.ceil((limit - par3) * 0.6)));
+  const par2 = Math.min(limit - 1, par3 + Math.max(1, Math.ceil((limit - par3) * 0.4)));
   return { limit, par3, par2 };
 }
 

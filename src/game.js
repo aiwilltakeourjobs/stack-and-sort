@@ -90,7 +90,7 @@ export class Game {
     this.app.syncGameplay();
     if (this.over) return;
     if (this.mode === 'level' && this.levelN === 3 && !this.history.length) {
-      this.app.toast(`Fewer moves, more stars: 3 stars takes ${this.lv.par3} moves or fewer.`, 4200);
+      this.app.toast(`Fewer moves, more stars: 3 stars takes ${this.lv.par3} moves or fewer, undos included.`, 4200);
     }
     this.updateTutorial();
   }
@@ -114,6 +114,7 @@ export class Game {
     this.stacks = cloneStacks(this.lv.stacks);
     this.hidden = this.lv.hidden ? this.lv.hidden.map((h) => h.slice()) : null;
     this.history = [];
+    this.undone = 0; // moves taken back this attempt: the limit gives them back, the stars don't
     this.undos = FREE_UNDOS;
     this.extra = 0;
     this.hints = 0;
@@ -147,6 +148,7 @@ export class Game {
       this.history.push({ i, j, n, rev: wrapsOpened(before, this.hidden) });
     }
     this.undos = Math.min(run.undos, FREE_UNDOS + AD_UNDOS * 3);
+    this.undone = run.undone || 0;
     this.extra = run.extra;
     this.hints = run.hints;
     this.hintCredit = run.credit || 0;
@@ -170,6 +172,7 @@ export class Game {
       id: this.runId,
       moves: this.history.map((h) => [h.i, h.j]),
       undos: this.undos,
+      undone: this.undone,
       extra: this.extra,
       hints: this.hints,
       credit: this.hintCredit,
@@ -190,6 +193,10 @@ export class Game {
   }
   get left() {
     return this.limit - this.used;
+  }
+  /** Moves that count for stars: every move played this attempt, undone ones too. */
+  get spent() {
+    return this.used + this.undone;
   }
   freeHint() {
     if (this.hintCredit > 0) return true;
@@ -240,7 +247,7 @@ export class Game {
     $('m-left').textContent = String(left);
     $('moves').classList.toggle('low', left <= 3 && !this.over);
     // the most stars still possible (one more move from here)
-    const best = this.used < lv.par3 ? 3 : this.used < lv.par2 ? 2 : this.used < this.limit ? 1 : 0;
+    const best = this.spent < lv.par3 ? 3 : this.spent < lv.par2 ? 2 : this.used < this.limit ? 1 : 0;
     const now = this.over === 'won' ? this.earned : Math.min(best, this.cap);
     $('m-stars').innerHTML = starsHtml(now);
     $('m-stars').classList.toggle('capped', this.cap < 3 && this.over !== 'won');
@@ -462,12 +469,17 @@ export class Game {
     this.takeBack(1);
     this.undos--;
     this.afterRewind(wasOver);
+    if (!this.app.undoTold && this.cap === 3) {
+      this.app.undoTold = true; // once a session: why the stars didn't come back
+      this.app.toast('Undo gives the move back, but it still counts for stars.', 3000);
+    }
   }
 
   /** Take back the last k moves (no undo is used up: the stuck bar's rescue calls this too). */
   takeBack(k) {
     for (let q = 0; q < k && this.history.length; q++) {
       const { i, j, n, rev } = this.history.pop();
+      this.undone++;
       for (let m = 0; m < n; m++) this.stacks[i].push(this.stacks[j].pop());
       if (rev) this.peeked = true; // you saw what was under the wrap
     }
@@ -723,7 +735,7 @@ export class Game {
     this.hideTip();
     this.clearHint();
     this.app.syncGameplay();
-    const stars = Math.min(this.cap, Math.max(1, starsFor(this.lv, this.used))); // bonus moves from an ad still give 1 star
+    const stars = Math.min(this.cap, Math.max(1, starsFor(this.lv, this.spent))); // bonus moves from an ad still give 1 star
     this.earned = stars;
     const s = getSave();
     const before = totalStars(s);
@@ -797,9 +809,9 @@ export class Game {
       return b;
     };
     const lv = this.lv, st = this.earned;
-    const perfect = this.used <= lv.opt;
+    const perfect = this.spent <= lv.opt;
     const title = this.mode === 'daily' ? 'Daily done!' : st === 3 ? (perfect ? 'Spotless!' : 'Perfect!') : st === 2 ? 'Neat!' : 'Sorted!';
-    let sub = `${this.used} moves · ` + (perfect && st === 3 ? 'the fewest possible' : this.cap < 3 ? (this.helped ? 'free hint used: 2★ max' : 'peeked under a wrap: 2★ max') : st < 3 ? `3 stars takes ${lv.par3}` : `the fewest is ${lv.opt}`);
+    let sub = `${this.spent} moves${this.undone ? ` (${this.undone} undone)` : ''} · ` + (perfect && st === 3 ? 'the fewest possible' : this.cap < 3 ? (this.helped ? 'free hint used: 2★ max' : 'peeked under a wrap: 2★ max') : st < 3 ? `3 stars takes ${lv.par3}` : `the fewest is ${lv.opt}`);
     const btns = [];
     let kicker = '', pct = null, ptext = '';
     if (this.mode === 'daily') {
@@ -908,7 +920,7 @@ export class Game {
   }
 
   copyDaily(button) {
-    const text = `${TITLE} daily ${this.dateKey}: ${'★'.repeat(this.earned)}${'☆'.repeat(3 - this.earned)} in ${this.used} moves`;
+    const text = `${TITLE} daily ${this.dateKey}: ${'★'.repeat(this.earned)}${'☆'.repeat(3 - this.earned)} in ${this.spent} moves`;
     const done = () => {
       button.querySelector('.lab').textContent = 'Copied!';
       this.app.toast(text, 2600);

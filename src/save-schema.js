@@ -17,7 +17,7 @@ export function fresh() {
     taught: 0, // times the "only part of the run fit" tip was shown
     lessons: [], // one-line lessons already given ('lock', 'label')
     a11y: { cb: false, contrast: false, still: false }, // colour-blind labels, high contrast, reduced motion
-    run: null, // the level in progress: { id, moves: [[i, j], ...], undos, extra, hints }
+    run: null, // the level in progress: { id, moves: [[i, j], ...], undos, undone, extra, hints }
   };
 }
 
@@ -55,6 +55,7 @@ export function sanitize(raw) {
       id: raw.run.id,
       moves,
       undos: Number.isInteger(raw.run.undos) ? raw.run.undos : 3,
+      undone: Number.isInteger(raw.run.undone) && raw.run.undone >= 0 ? raw.run.undone : 0, // taken-back moves: they count for stars
       extra: Number.isInteger(raw.run.extra) ? raw.run.extra : 0,
       hints: Number.isInteger(raw.run.hints) ? raw.run.hints : 0,
       ad: raw.run.ad === true, // extra moves already bought this attempt
