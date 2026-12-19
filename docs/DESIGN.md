@@ -57,7 +57,7 @@ The CrazyGames "Sorting" tag holds about 59 games (checked 2026-12-12). The big 
 7. **Stuck (checked for free after every move):** as soon as the board can no longer be finished, an amber bar slides into the dock: "Stuck · Undo N / Restart". Undo N goes straight back to the last position that can still be finished and costs no undos. Dead positions have tiny search spaces (a few hundred states at most), so the check takes a few ms.
 8. **Out of moves** (still winnable): Undo, Restart, or "Watch ad: +N moves", where N is at least 5 and always enough to finish from there (once per attempt).
 
-Drag-and-drop works too: press on a spot, release over another. Keyboard: 1–9 and 0 pick spots, U undo, R restart, H hint, Esc pause.
+Drag-and-drop works too: press on a spot, release over another. Keyboard: 1–9 and 0 pick spots, U undo, R restart, H hint, P pause (never Esc: on CrazyGames it leaves fullscreen).
 
 ## 3. Mechanics and progression
 
@@ -120,7 +120,7 @@ Generated numbers are in `docs/LEVELS.md`. Tester round 2 found walls (L6, L7, L
 
 Tester round 3 found it too easy (3★ on 24 of 25 levels, even while wasting moves; padlocks never mattered before L29), so from L12 the targets climb faster (chapter ends at 2.0, 2.0, 2.2, 2.3, 2.3, then up to 2.9 at L60), and every padlock level has one free shelf and is **kept only if it can't be finished without its locked shelf** (`locksNeeded` in generator.js: an exhaustive search with that shelf removed must fail; with two padlocks, at least one must be needed). Levels that also have a cubby are the exception: the cubby's spare slot always gives the room back. The finished-colour order is the puzzle, as on the testers' favourite, old L29.
 
-Stars: 3★ is the fewest moves (+1 in chapter 1 while you learn). Wrapped levels allow a fair blind solve: +1 when some pieces are wrapped, +2 when everything below the top is. Stars count every move played, undone ones too (the move limit doesn't). 2★ is about 40% of the way from there to the move limit, which itself stays generous. `npm run stars` (tools/star-sim.mjs) plays simulated careful / average / casual players: with undos refunded they got 3★ 86% / 72% / 40% of the time; counting undos and the narrower 2★ band, 69% / 58% / 30% (2★ or better 92% / 84% / 61%).
+Stars: 3★ is the fewest moves (+1 in chapter 1 while you learn). Wrapped levels allow a fair blind solve: +1 when some pieces are wrapped, +2 when everything below the top is. Stars count every move played, undone ones too (the move limit doesn't). Labels are shown before the first move: on every level with labels the labelled bays pulse green for a few seconds, and through the Labels chapter a line names the rule ("Each kind finishes only on its own label"), so nobody learns it by finishing a stack on a plain shelf (checklist audit 2026-12-20). Tips and toasts are one short line: the box sizes to its text and to the board's area (it used to be capped at half the screen), and `tools/qa/text-fit.mjs` checks every message at the four QA sizes. 2★ is about 40% of the way from there to the move limit, which itself stays generous. `npm run stars` (tools/star-sim.mjs) plays simulated careful / average / casual players: with undos refunded they got 3★ 86% / 72% / 40% of the time; counting undos and the narrower 2★ band, 69% / 58% / 30% (2★ or better 92% / 84% / 61%).
 
 ## 6c. Look (tester round 3)
 
@@ -156,10 +156,10 @@ Taught with pictures, not paragraphs:
 ## 7. Screens and layout
 
 - **Game** (HTML over the 3D canvas):
-  - Top bar: Menu, a "Level 12 / Chapter 2: Labels" title, a moves tag ("7 moves left", plus the stars still possible and "in 9 or fewer"), and the labelled speaker button (crossed out when muted).
+  - Top bar: Menu, a "Level 12 / Chapter 2: Labels" title, a moves tag ("7 moves left", plus the stars still in reach and "within 4 moves", counted like the stars, so an undo never gives these back; a star that goes out of reach drops with a little shake), and the labelled speaker button (crossed out when muted).
   - Dock: **labelled** Undo (count or AD), Restart, Hint (FREE or AD). It sits at the bottom, or in a right-hand column on short landscape screens (phones on their side).
   - The camera frames the shelf unit into the space left between the bars (it backs off until the unit fits, then a view offset centres it). Spots are laid out in the grid that gives the biggest pieces for that space's shape: one or two rows in landscape, up to four in portrait. The conveyor's queue is counted in the width.
-  - Picking: each spot's cell is projected to a screen rectangle. Tap a stack, then tap where it goes, or drag from one to the other. Keys 1–9/0 pick spots; U undo, R restart, H hint, Esc pause. Legal targets glow on their plank.
+  - Picking: each spot's cell is projected to a screen rectangle. Tap a stack, then tap where it goes, or drag from one to the other. Keys 1–9/0 pick spots; U undo, R restart, H hint, P pause. Legal targets glow on their plank.
 - **Win and lose banners** replace the dock (the camera glides to make room), never over the shelves.
 - **Menu:** the next level's shelf in 3D behind a paper card: Play/Continue level N, Daily, Levels, Themes, plus Settings and Sound in the corners. First-time players skip it and land in level 1.
 - **Levels:** chapters with star counts, 10 tiles each, and bonus level access after 60.

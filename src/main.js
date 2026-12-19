@@ -90,6 +90,9 @@ function placeTips() {
   const topbarBottom = app.screen === 'game' ? $('topbar').getBoundingClientRect().bottom - st.top : 12;
   const cx = a.x + a.w / 2;
   tip.style.left = toast.style.left = `${cx}px`;
+  // as wide as the board's area allows, centred on it, never past either screen edge
+  const mw = Math.max(160, Math.min(640, a.w * 0.94, 2 * Math.min(cx, st.width - cx) - 16));
+  tip.style.maxWidth = toast.style.maxWidth = `${mw}px`;
   tip.style.top = `${topbarBottom + 4}px`;
   toast.style.top = `${topbarBottom + 4 + (tip.classList.contains('hidden') ? 0 : tip.offsetHeight + 8)}px`;
   if (app.screen !== 'game') toast.style.top = `${Math.max(12, a.y)}px`;
@@ -248,12 +251,10 @@ function bindInput() {
   window.addEventListener('keydown', (e) => {
     if (e.repeat) return;
     if (app.adPending || app.adPlaying) return;
-    if (app.modalOpen) {
-      if (e.key === 'Escape' && app.modalOpen !== 'intro') app.screens.closeModal();
-      return;
-    }
+    // No Escape anywhere: on CrazyGames it leaves fullscreen (a restricted key). Sheets close
+    // with their own buttons, and the Menu button pauses.
+    if (app.modalOpen) return;
     if (app.screen === 'game') app.game.onKey(e);
-    else if ((app.screen === 'levels' || app.screen === 'themes') && e.key === 'Escape') go('menu');
     else if (app.screen === 'menu' && e.key === 'Enter' && document.activeElement === document.body) $('b-play').click();
   });
   $('b-menu').onclick = () => (app.game.over === 'won' ? go('menu') : app.modal('pause'));

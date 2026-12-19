@@ -256,6 +256,22 @@ button {
   display: flex;
   gap: 2px;
 }
+/* a star just went out of reach: it falls away (no motion with Reduced motion) */
+#m-stars .star.lost {
+  animation: star-lost 0.9s ease-out;
+}
+@keyframes star-lost {
+  0% {
+    transform: scale(1.5);
+    fill: var(--gold);
+  }
+  35% {
+    transform: translateY(-4px) rotate(-18deg) scale(1.2);
+  }
+  100% {
+    transform: none;
+  }
+}
 /* a hint or a peek this try: the third star is out of reach */
 #m-stars.capped .star:last-child {
   opacity: 0.28;
@@ -413,7 +429,12 @@ body.side #bn-btns {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
+  /* centred on a point (left = the board's centre), so size to the text, not to the space right
+     of that point (which capped it at half the screen); placeTips() sets the real max-width */
+  width: max-content;
   max-width: min(92%, 640px);
+  text-wrap: balance; /* no lone last word */
+  line-height: 1.3;
   padding: calc(8px * var(--u)) calc(14px * var(--u));
   background: var(--ink);
   color: var(--paper);
