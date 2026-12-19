@@ -12,6 +12,7 @@
     "preview": "node scripts/build.mjs --preview",
     "levels": "node tools/gen-levels.mjs",
     "stars": "node tools/star-sim.mjs",
+    "qa:text": "node tools/qa/text-fit.mjs",
     "covers": "node tools/covers/render.mjs",
     "covers:final": "node tools/covers/render.mjs --only F"
   },

@@ -32,7 +32,8 @@ export function createBoard(world) {
   let ribbons = new THREE.Group();
   let targets = new THREE.Group();
   const hintG = new THREE.Group();
-  root.add(ribbons, targets, hintG);
+  const goalG = new THREE.Group(); // level start: the labelled bays glow, so the goal shows before any move
+  root.add(ribbons, targets, hintG, goalG);
 
   // ---------------------------------------------------------------- materials + instanced meshes
   const mats = {
@@ -757,6 +758,34 @@ export function createBoard(world) {
     world.invalidate();
   }
 
+  // ---------------------------------------------------------------- level start: show the goals
+  const goalMat = new THREE.MeshBasicMaterial({ color: 0x7fd36e, transparent: true, opacity: 0.95 });
+  let goalPulse = null;
+  function clearGoals() {
+    goalG.traverse((o) => o.geometry && o.geometry.dispose());
+    goalG.clear();
+    if (goalPulse) world.onFrame.delete(goalPulse);
+    goalPulse = null;
+    world.invalidate();
+  }
+  /** Green frames pulse round these bays (the labelled shelves) a few times, then fade out. */
+  function showGoals(list, secs = 3.6) {
+    clearGoals();
+    for (const i of list) if (geo.spots[i] && !geo.spots[i].belt) goalG.add(bayFrame(i, goalMat));
+    if (!goalG.children.length) return;
+    let t = 0;
+    goalPulse = (dt) => {
+      t += opts.still ? secs : dt; // reduced motion: no pulsing, just gone at the end
+      if (t >= secs) return clearGoals();
+      const fade = Math.min(1, (secs - t) / 0.6);
+      goalMat.opacity = (0.45 + 0.5 * (0.5 + 0.5 * Math.cos(t * Math.PI * 2 * 1.1))) * fade;
+      world.invalidate();
+    };
+    if (opts.still) goalMat.opacity = 0.9;
+    world.onFrame.add(goalPulse);
+    world.invalidate();
+  }
+
   // ---------------------------------------------------------------- picking + screen positions
   /** Screen rectangle (CSS px) of spot i: its whole cell. */
   function spotRect(i) {
@@ -808,6 +837,7 @@ export function createBoard(world) {
     geo = computeLayout(lv, area.w / Math.max(1, area.h));
     items = stacks.map((l) => l.map((kind) => ({ kind })));
     clearHint();
+    clearGoals();
     buildShelf();
     setState(stacks, hidden);
     showTargets([]);
@@ -824,6 +854,7 @@ export function createBoard(world) {
     }
     const stacks = stateStacks(), hidden = stateHidden();
     world.killTweens();
+    clearGoals();
     geo = next;
     buildShelf();
     setState(stacks, hidden);
@@ -847,7 +878,7 @@ export function createBoard(world) {
   }
 
   return {
-    build, relayout, setTheme, setOptions, setState, syncHidden, showHint, clearHint, lift, move, nudge, tie, unlock, pop, celebrate, showTargets, spotAt, spotRect, topScreen, boardRect, refreshShelf,
+    build, relayout, showGoals, clearGoals, setTheme, setOptions, setState, syncHidden, showHint, clearHint, lift, move, nudge, tie, unlock, pop, celebrate, showTargets, spotAt, spotRect, topScreen, boardRect, refreshShelf,
     get geo() {
       return geo;
     },

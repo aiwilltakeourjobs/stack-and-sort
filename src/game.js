@@ -89,8 +89,19 @@ export class Game {
   startPlay() {
     this.app.syncGameplay();
     if (this.over) return;
+    // labels: the goal before the first move. The labelled bays glow green, and through the Labels
+    // chapter (after its intro card) a line names the rule: a kind finishes only on its own label.
+    const tagged = this.lv.specs.map((sp, k) => (sp.kind === 'tag' ? k : -1)).filter((k) => k >= 0);
+    if (tagged.length && !this.history.length) {
+      this.app.board.showGoals(tagged);
+      const ch = chapterOf(this.levelN);
+      if (this.mode === 'level' && ch.mechanic === 'tag' && this.levelN > ch.from) {
+        const kinds = [...new Set(tagged.map((k) => this.lv.specs[k].tag))];
+        this.app.toast(kinds.length === 1 ? `${cap1(kindName(kinds[0]))}s finish only on their label.` : 'Each kind finishes only on its own label.', 3200);
+      }
+    }
     if (this.mode === 'level' && this.levelN === 3 && !this.history.length) {
-      this.app.toast(`Fewer moves, more stars: 3 stars takes ${this.lv.par3} moves or fewer, undos included.`, 4200);
+      this.app.toast(`3★ takes ${this.lv.par3} moves or fewer. Undos count.`, 4200);
     }
     this.updateTutorial();
   }
@@ -131,6 +142,7 @@ export class Game {
     this.over = null;
     this.busy = false;
     this.earned = 0;
+    this.shownStars = 3; // the HUD's stars still in reach (a lost one drops)
     this.chapterDone = false;
     this.unlockedTheme = null;
     this.doneTypes = completedTypes(this.lv, this.stacks);
@@ -249,11 +261,19 @@ export class Game {
     // the most stars still possible (one more move from here)
     const best = this.spent < lv.par3 ? 3 : this.spent < lv.par2 ? 2 : this.used < this.limit ? 1 : 0;
     const now = this.over === 'won' ? this.earned : Math.min(best, this.cap);
-    $('m-stars').innerHTML = starsHtml(now);
+    const ms = $('m-stars');
+    if (ms.dataset.n !== String(now)) {
+      ms.innerHTML = starsHtml(now);
+      ms.dataset.n = String(now);
+      // a star just went out of reach (every move counts for stars, undone ones too): it drops
+      if (this.over !== 'won' && this.shownStars > now && now < 3) ms.children[now]?.classList.add('lost');
+    }
+    this.shownStars = now;
     $('m-stars').classList.toggle('capped', this.cap < 3 && this.over !== 'won');
     $('m-stars').title = this.cap < 3 ? (this.helped ? 'A hint was used: 2 stars at most this try' : 'You peeked under a wrap: 2 stars at most this try') : '';
-    const until = now === 3 ? lv.par3 : now === 2 ? lv.par2 : this.limit;
-    $('m-goal').textContent = this.over === 'won' ? 'earned' : now ? `in ${until} or fewer` : 'no moves left';
+    // what the stars still allow, counted like the stars (an undo doesn't give these back)
+    const spare = (now === 3 ? lv.par3 : lv.par2) - this.spent;
+    $('m-goal').textContent = this.over === 'won' ? 'earned' : now >= 2 ? `within ${spare} move${spare === 1 ? '' : 's'}` : now ? 'just finish' : 'no moves left';
     const pu = $('p-undo');
     pu.textContent = this.undos > 0 ? String(this.undos) : 'AD';
     pu.className = 'pill' + (this.undos > 0 ? '' : ' ad');
@@ -302,7 +322,7 @@ export class Game {
 
   onKey(e) {
     const k = e.key.toLowerCase();
-    if (k === 'escape' || k === 'p') {
+    if (k === 'p') {
       if (!this.over) this.app.modal('pause');
       return;
     }
@@ -445,7 +465,7 @@ export class Game {
   tellCap() {
     if (this.capTold || this.cap === 3) return;
     this.capTold = true;
-    this.app.toast(this.helped ? 'Hint used: this try can earn 2 stars at most.' : 'You peeked under a wrap: this try can earn 2 stars at most.', 3000);
+    this.app.toast(this.helped ? 'Hint used: 2★ at most this try.' : 'You peeked under a wrap: 2★ at most this try.', 3000);
   }
 
   /** Teaching by doing: the first times a run only partly fits, say what happened. */
@@ -471,7 +491,7 @@ export class Game {
     this.afterRewind(wasOver);
     if (!this.app.undoTold && this.cap === 3) {
       this.app.undoTold = true; // once a session: why the stars didn't come back
-      this.app.toast('Undo gives the move back, but it still counts for stars.', 3000);
+      this.app.toast('Undone moves still count for stars.', 3000);
     }
   }
 
@@ -563,7 +583,7 @@ export class Game {
     }
     if (!paid) this.helped = true; // a hint you watched an ad for never costs a star
     this.refreshHud();
-    if (!cont && res.moves.length > this.left) this.app.toast(`Finishing takes ${res.moves.length} moves from here, more than you have left. Try Undo.`, 3600);
+    if (!cont && res.moves.length > this.left) this.app.toast(`Finishing takes ${res.moves.length} moves; you have ${this.left}. Try Undo.`, 3600);
     else if (!cont) this.tellCap();
     const [i, j] = res.moves[0];
     if (this.sel !== null) this.select(null);
@@ -726,7 +746,7 @@ export class Game {
     if (ok) {
       this.app.adWatched();
       grant();
-    } else if (!paid) this.app.toast("The ad didn't play, so nothing was added. Try again later.", 3000);
+    } else if (!paid) this.app.toast("The ad didn't play. Nothing was added.", 3000);
   }
 
   // ---------------------------------------------------------------- end of level
